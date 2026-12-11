@@ -25,10 +25,15 @@ export function JoinScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Members change on every poll; only refresh the "welcome back" list then.
   useEffect(() => {
     setKnown(getIdentities(s.id).filter((k) => s.members.some((m) => m.id === k.memberId)));
-    setName(localStorage.getItem("squadorder:name") ?? "");
   }, [s.id, s.members]);
+
+  // Prefill the name once. Never on polls, or it would wipe what the user is typing.
+  useEffect(() => {
+    setName((current) => current || (localStorage.getItem("squadorder:name") ?? ""));
+  }, [s.id]);
 
   const open = s.status === "open";
 
