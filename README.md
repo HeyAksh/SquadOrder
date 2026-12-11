@@ -6,6 +6,8 @@ Built for Swiggy Food for Thought 2.0. This is a demo prototype, not production 
 
 ## Run it
 
+Requires **Node.js 22 LTS** (22.12 or newer). Older Node versions fail with `ERR_REQUIRE_ESM` from `next/font`.
+
 ```bash
 npm install
 npm run dev            # http://localhost:3000
