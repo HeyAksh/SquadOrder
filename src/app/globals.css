@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #fff4ef;
+  --color-brand-100: #ffe4d6;
+  --color-brand-200: #ffc4a8;
+  --color-brand-500: #ff5a1f;
+  --color-brand-600: #ec4a10;
+  --color-brand-700: #c43a0b;
+  --color-ink: #1c1c28;
+  --color-muted: #6b6b7b;
+  --color-canvas: #f6f6f8;
+  --color-veg: #1ba672;
+  --color-nonveg: #e43b4f;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+@keyframes flash-in {
+  0% { background-color: var(--color-brand-100); transform: translateY(-4px); opacity: 0; }
+  30% { opacity: 1; transform: translateY(0); }
+  100% { background-color: transparent; }
+}
+.animate-flash-in { animation: flash-in 1.8s ease-out; }
+
+@keyframes toast-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-toast-in { animation: toast-in 0.25s ease-out; }
+
+@keyframes pop {
+  0% { transform: scale(0.96); }
+  50% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop 0.4s ease-out; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }

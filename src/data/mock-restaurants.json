@@ -1,0 +1,839 @@
+{
+  "_comment": "MOCK DATA. Read ONLY by src/lib/foodMcpAdapter.ts. Amounts here are in RUPEES; the adapter converts them to paise. Restaurant names are invented.",
+  "defaultLocation": {
+    "label": "North Campus Hostels, Block C",
+    "lat": 28.6889,
+    "lng": 77.21
+  },
+  "restaurants": [
+    {
+      "id": "rst_burger_baba",
+      "name": "Burger Baba",
+      "cuisines": [
+        "Burgers",
+        "Fast Food",
+        "Wraps"
+      ],
+      "category": "fast-food",
+      "rating": 4.2,
+      "ratingCount": "5K+",
+      "deliveryTimeMins": 25,
+      "distanceKm": 1.4,
+      "costForTwo": 350,
+      "area": "Kamla Nagar",
+      "emoji": "🍔",
+      "accentColor": "#F97316",
+      "fees": {
+        "deliveryFee": 35,
+        "platformFee": 10,
+        "smallCartThreshold": 149,
+        "smallCartFee": 25,
+        "gstPercent": 5
+      },
+      "offers": [
+        {
+          "code": "SQUAD75",
+          "description": "Flat ₹75 off on orders above ₹499",
+          "type": "flat",
+          "value": 75,
+          "minOrder": 499
+        },
+        {
+          "code": "BABA20",
+          "description": "20% off up to ₹60 on orders above ₹249",
+          "type": "percent",
+          "value": 20,
+          "maxDiscount": 60,
+          "minOrder": 249
+        }
+      ],
+      "menu": [
+        {
+          "id": "bb-01",
+          "name": "Classic Aloo Tikki Burger",
+          "description": "Crispy spiced potato patty, onions, tangy mayo",
+          "price": 79,
+          "isVeg": true,
+          "category": "Burgers",
+          "bestseller": true,
+          "emoji": "🍔"
+        },
+        {
+          "id": "bb-02",
+          "name": "Paneer Makhani Burger",
+          "description": "Grilled paneer slab in makhani sauce, lettuce",
+          "price": 149,
+          "isVeg": true,
+          "category": "Burgers",
+          "emoji": "🍔"
+        },
+        {
+          "id": "bb-03",
+          "name": "Crispy Chicken Burger",
+          "description": "Fried chicken fillet, peri-peri mayo, cheese slice",
+          "price": 159,
+          "isVeg": false,
+          "category": "Burgers",
+          "bestseller": true,
+          "emoji": "🍔"
+        },
+        {
+          "id": "bb-04",
+          "name": "Double Patty Monster",
+          "description": "Two chicken patties, double cheese, jalapeños",
+          "price": 229,
+          "isVeg": false,
+          "category": "Burgers",
+          "emoji": "🍔"
+        },
+        {
+          "id": "bb-05",
+          "name": "Veg Crunch Wrap",
+          "description": "Mixed veg patty, salsa, lettuce in a toasted tortilla",
+          "price": 119,
+          "isVeg": true,
+          "category": "Wraps",
+          "emoji": "🌯"
+        },
+        {
+          "id": "bb-06",
+          "name": "Chicken Tikka Wrap",
+          "description": "Tandoori chicken tikka, mint mayo, onions",
+          "price": 169,
+          "isVeg": false,
+          "category": "Wraps",
+          "emoji": "🌯"
+        },
+        {
+          "id": "bb-07",
+          "name": "Salted Fries (Regular)",
+          "description": "Classic golden fries",
+          "price": 69,
+          "isVeg": true,
+          "category": "Sides",
+          "emoji": "🍟"
+        },
+        {
+          "id": "bb-08",
+          "name": "Peri-Peri Fries (Large)",
+          "description": "Fries tossed in peri-peri masala",
+          "price": 109,
+          "isVeg": true,
+          "category": "Sides",
+          "bestseller": true,
+          "emoji": "🍟"
+        },
+        {
+          "id": "bb-09",
+          "name": "Chicken Nuggets (6 pc)",
+          "description": "Served with BBQ dip",
+          "price": 139,
+          "isVeg": false,
+          "category": "Sides",
+          "emoji": "🍗"
+        },
+        {
+          "id": "bb-10",
+          "name": "Cold Coffee",
+          "description": "Thick, sweet, ice-blended",
+          "price": 89,
+          "isVeg": true,
+          "category": "Beverages",
+          "emoji": "☕"
+        },
+        {
+          "id": "bb-11",
+          "name": "Coke (300 ml)",
+          "description": "Chilled can",
+          "price": 45,
+          "isVeg": true,
+          "category": "Beverages",
+          "emoji": "🥤"
+        }
+      ]
+    },
+    {
+      "id": "rst_annapurna_thali",
+      "name": "Annapurna Thali House",
+      "cuisines": [
+        "North Indian",
+        "Thali",
+        "Home-style"
+      ],
+      "category": "thali",
+      "rating": 4.4,
+      "ratingCount": "3K+",
+      "deliveryTimeMins": 30,
+      "distanceKm": 2.1,
+      "costForTwo": 300,
+      "area": "Vijay Nagar",
+      "emoji": "🍛",
+      "accentColor": "#CA8A04",
+      "fees": {
+        "deliveryFee": 40,
+        "platformFee": 10,
+        "smallCartThreshold": 149,
+        "smallCartFee": 25,
+        "gstPercent": 5
+      },
+      "offers": [
+        {
+          "code": "SQUAD100",
+          "description": "Flat ₹100 off on orders above ₹599",
+          "type": "flat",
+          "value": 100,
+          "minOrder": 599
+        },
+        {
+          "code": "GHARKA15",
+          "description": "15% off up to ₹50 on orders above ₹299",
+          "type": "percent",
+          "value": 15,
+          "maxDiscount": 50,
+          "minOrder": 299
+        }
+      ],
+      "menu": [
+        {
+          "id": "at-01",
+          "name": "Mini Thali",
+          "description": "Dal, 1 sabzi, 3 rotis, rice, salad",
+          "price": 109,
+          "isVeg": true,
+          "category": "Thalis",
+          "bestseller": true,
+          "emoji": "🍱"
+        },
+        {
+          "id": "at-02",
+          "name": "Deluxe Veg Thali",
+          "description": "Dal makhani, paneer, seasonal sabzi, 4 rotis, jeera rice, raita, gulab jamun",
+          "price": 179,
+          "isVeg": true,
+          "category": "Thalis",
+          "bestseller": true,
+          "emoji": "🍱"
+        },
+        {
+          "id": "at-03",
+          "name": "Chicken Thali",
+          "description": "Chicken curry, dal, 4 rotis, rice, salad",
+          "price": 209,
+          "isVeg": false,
+          "category": "Thalis",
+          "emoji": "🍱"
+        },
+        {
+          "id": "at-04",
+          "name": "Rajma Chawal",
+          "description": "Slow-cooked rajma with steamed rice",
+          "price": 119,
+          "isVeg": true,
+          "category": "Rice Bowls",
+          "emoji": "🍛"
+        },
+        {
+          "id": "at-05",
+          "name": "Kadhi Chawal",
+          "description": "Punjabi kadhi pakoda with rice",
+          "price": 109,
+          "isVeg": true,
+          "category": "Rice Bowls",
+          "emoji": "🍛"
+        },
+        {
+          "id": "at-06",
+          "name": "Chole Bhature (2 pc)",
+          "description": "Spicy chole, fluffy bhature, pickled onions",
+          "price": 129,
+          "isVeg": true,
+          "category": "Specials",
+          "emoji": "🫓"
+        },
+        {
+          "id": "at-07",
+          "name": "Aloo Paratha with Curd",
+          "description": "2 stuffed parathas, butter, curd, pickle",
+          "price": 99,
+          "isVeg": true,
+          "category": "Specials",
+          "emoji": "🫓"
+        },
+        {
+          "id": "at-08",
+          "name": "Tawa Roti",
+          "description": "Per piece",
+          "price": 12,
+          "isVeg": true,
+          "category": "Breads",
+          "emoji": "🫓"
+        },
+        {
+          "id": "at-09",
+          "name": "Butter Naan",
+          "description": "Per piece",
+          "price": 35,
+          "isVeg": true,
+          "category": "Breads",
+          "emoji": "🫓"
+        },
+        {
+          "id": "at-10",
+          "name": "Sweet Lassi",
+          "description": "Thick Punjabi lassi",
+          "price": 59,
+          "isVeg": true,
+          "category": "Beverages",
+          "emoji": "🥤"
+        },
+        {
+          "id": "at-11",
+          "name": "Gulab Jamun (2 pc)",
+          "description": "Warm, syrup-soaked",
+          "price": 49,
+          "isVeg": true,
+          "category": "Desserts",
+          "emoji": "🍮"
+        }
+      ]
+    },
+    {
+      "id": "rst_wok_on_fire",
+      "name": "Wok On Fire",
+      "cuisines": [
+        "Chinese",
+        "Indo-Chinese",
+        "Momos"
+      ],
+      "category": "chinese",
+      "rating": 4.1,
+      "ratingCount": "8K+",
+      "deliveryTimeMins": 28,
+      "distanceKm": 1.8,
+      "costForTwo": 400,
+      "area": "Hudson Lane",
+      "emoji": "🥡",
+      "accentColor": "#DC2626",
+      "fees": {
+        "deliveryFee": 38,
+        "platformFee": 10,
+        "smallCartThreshold": 149,
+        "smallCartFee": 25,
+        "gstPercent": 5
+      },
+      "offers": [
+        {
+          "code": "SQUAD120",
+          "description": "Flat ₹120 off on orders above ₹699",
+          "type": "flat",
+          "value": 120,
+          "minOrder": 699
+        },
+        {
+          "code": "WOK50",
+          "description": "Flat ₹50 off on orders above ₹349",
+          "type": "flat",
+          "value": 50,
+          "minOrder": 349
+        }
+      ],
+      "menu": [
+        {
+          "id": "wf-01",
+          "name": "Veg Steamed Momos (8 pc)",
+          "description": "With fiery red chutney",
+          "price": 99,
+          "isVeg": true,
+          "category": "Momos",
+          "bestseller": true,
+          "emoji": "🥟"
+        },
+        {
+          "id": "wf-02",
+          "name": "Chicken Fried Momos (8 pc)",
+          "description": "Crispy-fried, with mayo & chutney",
+          "price": 139,
+          "isVeg": false,
+          "category": "Momos",
+          "bestseller": true,
+          "emoji": "🥟"
+        },
+        {
+          "id": "wf-03",
+          "name": "Paneer Kurkure Momos (6 pc)",
+          "description": "Cornflake-crusted, extra crunchy",
+          "price": 149,
+          "isVeg": true,
+          "category": "Momos",
+          "emoji": "🥟"
+        },
+        {
+          "id": "wf-04",
+          "name": "Veg Hakka Noodles",
+          "description": "Wok-tossed with cabbage, carrot, capsicum",
+          "price": 139,
+          "isVeg": true,
+          "category": "Noodles & Rice",
+          "emoji": "🍜"
+        },
+        {
+          "id": "wf-05",
+          "name": "Chicken Schezwan Noodles",
+          "description": "Spicy schezwan sauce, shredded chicken",
+          "price": 179,
+          "isVeg": false,
+          "category": "Noodles & Rice",
+          "emoji": "🍜"
+        },
+        {
+          "id": "wf-06",
+          "name": "Veg Fried Rice",
+          "description": "Classic egg-free fried rice",
+          "price": 129,
+          "isVeg": true,
+          "category": "Noodles & Rice",
+          "emoji": "🍚"
+        },
+        {
+          "id": "wf-07",
+          "name": "Chilli Paneer (Dry)",
+          "description": "Paneer cubes, peppers, soy-chilli glaze",
+          "price": 189,
+          "isVeg": true,
+          "category": "Starters",
+          "bestseller": true,
+          "emoji": "🥘"
+        },
+        {
+          "id": "wf-08",
+          "name": "Chilli Chicken (Dry)",
+          "description": "Indo-Chinese classic",
+          "price": 209,
+          "isVeg": false,
+          "category": "Starters",
+          "emoji": "🥘"
+        },
+        {
+          "id": "wf-09",
+          "name": "Veg Manchurian Gravy",
+          "description": "Veg balls in garlicky Manchurian sauce",
+          "price": 159,
+          "isVeg": true,
+          "category": "Starters",
+          "emoji": "🥘"
+        },
+        {
+          "id": "wf-10",
+          "name": "Spring Rolls (4 pc)",
+          "description": "Crispy, with sweet chilli dip",
+          "price": 109,
+          "isVeg": true,
+          "category": "Starters",
+          "emoji": "🌯"
+        },
+        {
+          "id": "wf-11",
+          "name": "Hot & Sour Soup",
+          "description": "Veg, peppery",
+          "price": 89,
+          "isVeg": true,
+          "category": "Soups",
+          "emoji": "🍲"
+        }
+      ]
+    },
+    {
+      "id": "rst_crumbs_cafe",
+      "name": "Crumbs & Co. Bakery Café",
+      "cuisines": [
+        "Bakery",
+        "Café",
+        "Desserts"
+      ],
+      "category": "bakery-cafe",
+      "rating": 4.5,
+      "ratingCount": "2K+",
+      "deliveryTimeMins": 22,
+      "distanceKm": 1.1,
+      "costForTwo": 450,
+      "area": "Kamla Nagar",
+      "emoji": "🥐",
+      "accentColor": "#9333EA",
+      "fees": {
+        "deliveryFee": 30,
+        "platformFee": 10,
+        "smallCartThreshold": 149,
+        "smallCartFee": 25,
+        "gstPercent": 5
+      },
+      "offers": [
+        {
+          "code": "SQUAD80",
+          "description": "Flat ₹80 off on orders above ₹549",
+          "type": "flat",
+          "value": 80,
+          "minOrder": 549
+        },
+        {
+          "code": "SWEET10",
+          "description": "10% off up to ₹40 on orders above ₹199",
+          "type": "percent",
+          "value": 10,
+          "maxDiscount": 40,
+          "minOrder": 199
+        }
+      ],
+      "menu": [
+        {
+          "id": "cc-01",
+          "name": "Butter Croissant",
+          "description": "Flaky, all-butter, baked fresh",
+          "price": 89,
+          "isVeg": true,
+          "category": "Bakery",
+          "bestseller": true,
+          "emoji": "🥐"
+        },
+        {
+          "id": "cc-02",
+          "name": "Chicken Puff",
+          "description": "Spiced chicken in puff pastry",
+          "price": 59,
+          "isVeg": false,
+          "category": "Bakery",
+          "emoji": "🥟"
+        },
+        {
+          "id": "cc-03",
+          "name": "Veg Puff",
+          "description": "Masala potato & peas",
+          "price": 39,
+          "isVeg": true,
+          "category": "Bakery",
+          "emoji": "🥟"
+        },
+        {
+          "id": "cc-04",
+          "name": "Paneer Tikka Sandwich",
+          "description": "Grilled on multigrain bread",
+          "price": 149,
+          "isVeg": true,
+          "category": "Sandwiches",
+          "emoji": "🥪"
+        },
+        {
+          "id": "cc-05",
+          "name": "Chicken Club Sandwich",
+          "description": "Triple-decker, egg & chicken",
+          "price": 179,
+          "isVeg": false,
+          "category": "Sandwiches",
+          "emoji": "🥪"
+        },
+        {
+          "id": "cc-06",
+          "name": "Chocolate Truffle Pastry",
+          "description": "Dense chocolate ganache layers",
+          "price": 109,
+          "isVeg": true,
+          "category": "Desserts",
+          "bestseller": true,
+          "emoji": "🍰"
+        },
+        {
+          "id": "cc-07",
+          "name": "Red Velvet Jar Cake",
+          "description": "Cream cheese frosting, in a jar",
+          "price": 159,
+          "isVeg": true,
+          "category": "Desserts",
+          "emoji": "🍰"
+        },
+        {
+          "id": "cc-08",
+          "name": "Brownie with Ice Cream",
+          "description": "Warm walnut brownie + vanilla scoop",
+          "price": 139,
+          "isVeg": true,
+          "category": "Desserts",
+          "emoji": "🍫"
+        },
+        {
+          "id": "cc-09",
+          "name": "Cappuccino",
+          "description": "Double shot, steamed milk",
+          "price": 119,
+          "isVeg": true,
+          "category": "Coffee",
+          "emoji": "☕"
+        },
+        {
+          "id": "cc-10",
+          "name": "Iced Hazelnut Latte",
+          "description": "Cold, sweet, nutty",
+          "price": 159,
+          "isVeg": true,
+          "category": "Coffee",
+          "bestseller": true,
+          "emoji": "☕"
+        }
+      ]
+    },
+    {
+      "id": "rst_biryani_adda",
+      "name": "Biryani Adda",
+      "cuisines": [
+        "Biryani",
+        "Mughlai",
+        "Kebabs"
+      ],
+      "category": "biryani",
+      "rating": 4.3,
+      "ratingCount": "10K+",
+      "deliveryTimeMins": 35,
+      "distanceKm": 2.6,
+      "costForTwo": 500,
+      "area": "Mukherjee Nagar",
+      "emoji": "🍚",
+      "accentColor": "#16A34A",
+      "fees": {
+        "deliveryFee": 45,
+        "platformFee": 10,
+        "smallCartThreshold": 149,
+        "smallCartFee": 25,
+        "gstPercent": 5
+      },
+      "offers": [
+        {
+          "code": "SQUAD150",
+          "description": "Flat ₹150 off on orders above ₹899",
+          "type": "flat",
+          "value": 150,
+          "minOrder": 899
+        },
+        {
+          "code": "ADDA25",
+          "description": "25% off up to ₹75 on orders above ₹399",
+          "type": "percent",
+          "value": 25,
+          "maxDiscount": 75,
+          "minOrder": 399
+        }
+      ],
+      "menu": [
+        {
+          "id": "ba-01",
+          "name": "Chicken Dum Biryani (Half)",
+          "description": "Serves 1. With raita & salan",
+          "price": 179,
+          "isVeg": false,
+          "category": "Biryani",
+          "bestseller": true,
+          "emoji": "🍚"
+        },
+        {
+          "id": "ba-02",
+          "name": "Chicken Dum Biryani (Full)",
+          "description": "Serves 2. With raita & salan",
+          "price": 299,
+          "isVeg": false,
+          "category": "Biryani",
+          "emoji": "🍚"
+        },
+        {
+          "id": "ba-03",
+          "name": "Mutton Biryani (Half)",
+          "description": "Tender mutton, long-grain basmati",
+          "price": 249,
+          "isVeg": false,
+          "category": "Biryani",
+          "emoji": "🍚"
+        },
+        {
+          "id": "ba-04",
+          "name": "Veg Dum Biryani (Half)",
+          "description": "Mixed veg & paneer, saffron rice",
+          "price": 149,
+          "isVeg": true,
+          "category": "Biryani",
+          "emoji": "🍚"
+        },
+        {
+          "id": "ba-05",
+          "name": "Egg Biryani (Half)",
+          "description": "Two masala eggs, fragrant rice",
+          "price": 159,
+          "isVeg": false,
+          "category": "Biryani",
+          "emoji": "🍚"
+        },
+        {
+          "id": "ba-06",
+          "name": "Chicken Seekh Kebab (4 pc)",
+          "description": "Char-grilled, with mint chutney",
+          "price": 199,
+          "isVeg": false,
+          "category": "Kebabs",
+          "bestseller": true,
+          "emoji": "🍢"
+        },
+        {
+          "id": "ba-07",
+          "name": "Paneer Tikka (6 pc)",
+          "description": "Tandoor-roasted",
+          "price": 189,
+          "isVeg": true,
+          "category": "Kebabs",
+          "emoji": "🍢"
+        },
+        {
+          "id": "ba-08",
+          "name": "Butter Chicken",
+          "description": "Creamy tomato gravy",
+          "price": 229,
+          "isVeg": false,
+          "category": "Curries",
+          "emoji": "🍛"
+        },
+        {
+          "id": "ba-09",
+          "name": "Rumali Roti",
+          "description": "Per piece",
+          "price": 25,
+          "isVeg": true,
+          "category": "Breads",
+          "emoji": "🫓"
+        },
+        {
+          "id": "ba-10",
+          "name": "Phirni",
+          "description": "Chilled, in a clay pot",
+          "price": 69,
+          "isVeg": true,
+          "category": "Desserts",
+          "emoji": "🍮"
+        }
+      ]
+    },
+    {
+      "id": "rst_midnight_maggi",
+      "name": "Midnight Maggi Point",
+      "cuisines": [
+        "Snacks",
+        "Maggi",
+        "Shakes"
+      ],
+      "category": "late-night",
+      "rating": 4.0,
+      "ratingCount": "1K+",
+      "deliveryTimeMins": 18,
+      "distanceKm": 0.6,
+      "costForTwo": 200,
+      "area": "Outside Gate 2",
+      "emoji": "🍜",
+      "accentColor": "#EAB308",
+      "fees": {
+        "deliveryFee": 25,
+        "platformFee": 10,
+        "smallCartThreshold": 149,
+        "smallCartFee": 25,
+        "gstPercent": 5
+      },
+      "offers": [
+        {
+          "code": "SQUAD50",
+          "description": "Flat ₹50 off on orders above ₹349",
+          "type": "flat",
+          "value": 50,
+          "minOrder": 349
+        }
+      ],
+      "menu": [
+        {
+          "id": "mm-01",
+          "name": "Classic Masala Maggi",
+          "description": "The hostel staple",
+          "price": 59,
+          "isVeg": true,
+          "category": "Maggi",
+          "bestseller": true,
+          "emoji": "🍜"
+        },
+        {
+          "id": "mm-02",
+          "name": "Cheese Butter Maggi",
+          "description": "Loaded with cheese & butter",
+          "price": 89,
+          "isVeg": true,
+          "category": "Maggi",
+          "bestseller": true,
+          "emoji": "🍜"
+        },
+        {
+          "id": "mm-03",
+          "name": "Egg Tadka Maggi",
+          "description": "Scrambled egg, onion, green chilli",
+          "price": 89,
+          "isVeg": false,
+          "category": "Maggi",
+          "emoji": "🍜"
+        },
+        {
+          "id": "mm-04",
+          "name": "Veg Cheese Grilled Sandwich",
+          "description": "Bombay-style, with green chutney",
+          "price": 79,
+          "isVeg": true,
+          "category": "Sandwiches",
+          "emoji": "🥪"
+        },
+        {
+          "id": "mm-05",
+          "name": "Bun Omelette",
+          "description": "Double-egg omelette in a toasted bun",
+          "price": 69,
+          "isVeg": false,
+          "category": "Sandwiches",
+          "emoji": "🍳"
+        },
+        {
+          "id": "mm-06",
+          "name": "Masala Fries",
+          "description": "Chaat-masala fries",
+          "price": 69,
+          "isVeg": true,
+          "category": "Snacks",
+          "emoji": "🍟"
+        },
+        {
+          "id": "mm-07",
+          "name": "Cutting Chai",
+          "description": "Kadak adrak chai",
+          "price": 20,
+          "isVeg": true,
+          "category": "Beverages",
+          "emoji": "🍵"
+        },
+        {
+          "id": "mm-08",
+          "name": "Oreo Shake",
+          "description": "Thick shake, crushed Oreos",
+          "price": 99,
+          "isVeg": true,
+          "category": "Beverages",
+          "bestseller": true,
+          "emoji": "🥤"
+        },
+        {
+          "id": "mm-09",
+          "name": "Cold Coffee",
+          "description": "Classic hostel cold coffee",
+          "price": 69,
+          "isVeg": true,
+          "category": "Beverages",
+          "emoji": "☕"
+        }
+      ]
+    }
+  ]
+}
