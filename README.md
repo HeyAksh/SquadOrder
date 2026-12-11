@@ -25,6 +25,12 @@ Other commands:
 
 State lives in server memory, so restarting the server clears all squads.
 
+## Deploy
+
+Use a host that runs **one long-running Node server**. Squads are held in memory, so serverless hosts such as Vercel's default setup will lose them between requests.
+
+**Render (free):** on render.com choose New → Blueprint, pick this repo, and apply. `render.yaml` sets the build/start commands and Node 22. Free instances sleep after ~15 min idle: the first visit takes about a minute to wake, and waking clears all squads. Open the site a minute before you present.
+
 ## User journey
 
 1. **Home** (`/`): search or filter the campus restaurants, then pick one.

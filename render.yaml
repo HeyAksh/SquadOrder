@@ -1,0 +1,13 @@
+# One-click deploy on Render (render.com -> New -> Blueprint -> pick this repo).
+# Must be a single long-running instance: squads live in server memory.
+services:
+  - type: web
+    name: squadorder
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/restaurants
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
