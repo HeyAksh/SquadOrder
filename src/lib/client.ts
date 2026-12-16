@@ -109,17 +109,24 @@ export function forgetSquad(code: string, memberId?: string) {
 // Live session view: poll every POLL_MS; actions return the fresh view.
 // ---------------------------------------------------------------------------
 
+/** After delivery only the paid ledger still changes, so poll gently. */
+const SETTLED_POLL_MS = 15_000;
+
 export function useSessionView(code: string) {
   const [view, setView] = useState<SessionView | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const [clockOffset, setClockOffset] = useState(0);
+  const [failures, setFailures] = useState(0);
   const lastWrite = useRef(0);
   const gone = useRef(false);
+  const settled = useRef(false);
 
   const accept = useCallback((v: SessionView) => {
     setView(v);
     setError(null);
+    setFailures(0);
     setClockOffset(v.serverTime - Date.now());
+    settled.current = v.order?.status === "DELIVERED";
   }, []);
 
   const refresh = useCallback(async () => {
@@ -131,16 +138,42 @@ export function useSessionView(code: string) {
     } catch (e) {
       if (isGone(e)) gone.current = true; // stop polling a squad that no longer exists
       setError(e as Error);
+      setFailures((n) => n + 1);
     }
   }, [code, accept]);
 
   useEffect(() => {
     gone.current = false;
-    refresh();
-    const t = setInterval(() => {
-      if (!gone.current) refresh();
-    }, POLL_MS);
-    return () => clearInterval(t);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    let running = false;
+    const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+    // Self-scheduling loop: no polls while the tab is hidden (phone in pocket),
+    // slow polls once the food is delivered, none once the squad is gone.
+    const tick = async () => {
+      timer = undefined;
+      if (running || stopped || gone.current || hidden()) return;
+      running = true;
+      await refresh();
+      running = false;
+      if (!stopped && !gone.current && !hidden()) {
+        timer = setTimeout(tick, settled.current ? SETTLED_POLL_MS : POLL_MS);
+      }
+    };
+    const onVisible = () => {
+      if (!hidden() && timer === undefined && !running) tick(); // catch up immediately on return
+    };
+
+    tick();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
   }, [refresh]);
 
   const act = useCallback(
@@ -153,7 +186,9 @@ export function useSessionView(code: string) {
     [code, accept],
   );
 
-  return { view, error, act, refresh, clockOffset, setView: accept };
+  /** Two missed polls in a row while we have a view: show a "reconnecting" hint. */
+  const reconnecting = view !== null && failures >= 2 && !isGone(error);
+  return { view, error, act, refresh, clockOffset, setView: accept, reconnecting };
 }
 
 /** Re-render every `ms` (for countdowns). */

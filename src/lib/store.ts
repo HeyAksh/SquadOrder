@@ -1,12 +1,14 @@
 /**
  * Session store + all session business rules (server only).
  *
- * Sessions are persisted in SQLite (lib/db.ts) as one JSON document per row,
+ * Sessions are persisted through lib/storage.ts (SQLite locally, Netlify Blobs
+ * on Netlify) as one JSON document per squad,
  * so a page refresh or a server restart never loses a squad.
  *
  * Concurrency rule: every mutation goes through `update()`, which does
- * load -> change -> save synchronously. Anything async (menu lookups, placing
- * the order) happens BEFORE `update()` is called, never inside it.
+ * load -> change -> compare-and-swap save, retrying on conflict. The change
+ * function is synchronous; anything async (menu lookups, placing the order)
+ * happens BEFORE `update()` is called, never inside it.
  *
  * Lifecycle and retention:
  *   open    -> locked   when the window timer runs out (or the host locks)
@@ -17,7 +19,7 @@
  *
  * Restaurant data comes exclusively from foodMcpAdapter.
  */
-import { db } from "./db";
+import { storage } from "./storage";
 import { get_menu, place_order, track_order } from "./foodMcpAdapter";
 import { computeSplit } from "./split";
 import type {
@@ -67,51 +69,65 @@ function computeExpiry(s: Session): number {
     : s.closesAt + CLOSED_RETENTION;
 }
 
-function save(s: Session) {
-  s.expiresAt = computeExpiry(s);
-  db()
-    .prepare(
-      `INSERT INTO sessions (id, data, status, expires_at, updated_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET data = excluded.data, status = excluded.status,
-         expires_at = excluded.expires_at, updated_at = excluded.updated_at`,
-    )
-    .run(s.id, JSON.stringify(s), s.status, s.expiresAt, Date.now());
-}
-
 let lastSweep = 0;
-/** Delete expired sessions, at most once a minute. */
+/** Delete expired sessions, at most once a minute (per server instance). */
 function sweep(now: number) {
   if (now - lastSweep < 60_000) return;
   lastSweep = now;
-  db().prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  storage()
+    .then((st) => st.sweep(now))
+    .catch((e) => console.warn("[store] sweep failed", e));
 }
 
-/** Load a session, apply the lazy window-close, and persist that if it changed. */
-function load(sessionId: string): Session {
+/** Read a session plus its storage version; 404/410 if missing or expired. */
+async function read(sessionId: string): Promise<{ s: Session; version: string }> {
+  const st = await storage();
   const now = Date.now();
-  const row = db().prepare("SELECT data FROM sessions WHERE id = ?").get(sessionId.toUpperCase()) as
-    | { data: string }
-    | undefined;
-  if (!row) throw new SquadError(404, "This squad doesn't exist, or it has expired.");
-  const s = JSON.parse(row.data) as Session;
+  const got = await st.getSession(sessionId.toUpperCase());
+  if (!got) throw new SquadError(404, "This squad doesn't exist, or it has expired.");
+  const s = got.doc;
   if (now >= s.expiresAt) {
-    db().prepare("DELETE FROM sessions WHERE id = ?").run(s.id);
+    await st.deleteSession(s.id);
     throw new SquadError(410, "This squad has expired.");
   }
+  sweep(now); // after the lookup, so an expired squad gets a clear 410 first
+  return { s, version: got.version };
+}
+
+/** Apply the lazy window-close. Returns true if it changed anything. */
+function applyClock(s: Session, now = Date.now()) {
   if (s.status === "open" && now >= s.closesAt) {
     s.status = "locked";
-    save(s);
+    return true;
   }
-  sweep(now); // after the lookup, so an expired squad gets a clear 410 first
+  return false;
+}
+
+/** Load a session for reading, persisting the lazy window-close if it happened. */
+async function load(sessionId: string): Promise<Session> {
+  const { s, version } = await read(sessionId);
+  if (applyClock(s)) {
+    s.expiresAt = computeExpiry(s);
+    await (await storage()).putSession(s, version); // a conflict here is harmless
+  }
   return s;
 }
 
-/** Load -> mutate -> save, synchronously (no awaits inside `fn`). */
-function update<T>(sessionId: string, fn: (s: Session) => T): T {
-  const s = load(sessionId);
-  const result = fn(s);
-  save(s);
-  return result;
+/**
+ * Load -> mutate -> compare-and-swap save, retried if someone else saved in
+ * between. `fn` must be synchronous and may run more than once.
+ */
+async function update<T>(sessionId: string, fn: (s: Session) => T): Promise<T> {
+  const st = await storage();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { s, version } = await read(sessionId);
+    applyClock(s);
+    const result = fn(s);
+    s.expiresAt = computeExpiry(s);
+    if (await st.putSession(s, version)) return result;
+    await new Promise((r) => setTimeout(r, 15 + Math.random() * 40 * (attempt + 1)));
+  }
+  throw new SquadError(503, "The squad is busy, please try again.");
 }
 
 // ---------------------------------------------------------------------------
@@ -149,7 +165,7 @@ export interface SessionView {
 }
 
 export async function getSessionView(sessionId: string): Promise<SessionView> {
-  const s = load(sessionId);
+  const s = await load(sessionId);
   const { restaurant } = await get_menu(s.restaurantId);
   const split = computeSplit({
     members: s.members,
@@ -183,14 +199,10 @@ export async function createSession(input: {
     throw new SquadError(400, "Unknown split method.");
   await get_menu(input.restaurantId); // validates the restaurant exists
 
-  const exists = db().prepare("SELECT 1 FROM sessions WHERE id = ?");
-  let sessionId = code(6);
-  while (exists.get(sessionId)) sessionId = code(6);
-
   const now = Date.now();
   const host: Member = { id: id("mem"), name: hostName, isHost: true, joinedAt: now };
-  save({
-    id: sessionId,
+  const session: Session = {
+    id: "",
     restaurantId: input.restaurantId,
     hostMemberId: host.id,
     deliveryAddress: input.deliveryAddress.trim() || "Hostel, Block C",
@@ -206,12 +218,19 @@ export async function createSession(input: {
     paid: { [host.id]: true }, // the host fronts the bill, so they're "paid"
     orderId: null,
     orderedAt: null,
-    expiresAt: 0, // set by save()
-  });
-  return { sessionId, memberId: host.id };
+    expiresAt: 0,
+  };
+  session.expiresAt = computeExpiry(session);
+  const st = await storage();
+  for (let attempt = 0; ; attempt++) {
+    session.id = code(6);
+    if (await st.putSession(session, null)) break; // null = only if the code is unused
+    if (attempt > 20) throw new SquadError(503, "Couldn't create a squad, please try again.");
+  }
+  return { sessionId: session.id, memberId: host.id };
 }
 
-export function joinSession(sessionId: string, name: string): { memberId: string } {
+export async function joinSession(sessionId: string, name: string): Promise<{ memberId: string }> {
   const clean = name.trim().slice(0, 24);
   if (!clean) throw new SquadError(400, "Please enter your name.");
   return update(sessionId, (s) => {
@@ -235,12 +254,12 @@ export function joinSession(sessionId: string, name: string): { memberId: string
 
 /** Add one of a menu item to this member's slice (or bump the quantity). */
 export async function addItem(sessionId: string, memberId: string, menuItemId: string) {
-  const { restaurantId } = load(sessionId);
+  const { restaurantId } = await load(sessionId);
   const { items } = await get_menu(restaurantId); // async work first...
   const m: MenuItem | undefined = items.find((i) => i.id === menuItemId);
   if (!m) throw new SquadError(404, "That item isn't on the menu.");
 
-  update(sessionId, (s) => {
+  await update(sessionId, (s) => {
     // ...then a synchronous read-modify-write.
     mustBeMember(s, memberId);
     mustBeOpen(s);
@@ -264,9 +283,9 @@ export async function addItem(sessionId: string, memberId: string, menuItemId: s
 }
 
 /** Set quantity of a cart line the member owns; 0 removes it. */
-export function setItemQuantity(sessionId: string, memberId: string, itemId: string, quantity: number) {
+export async function setItemQuantity(sessionId: string, memberId: string, itemId: string, quantity: number) {
   if (!Number.isInteger(quantity) || quantity < 0) throw new SquadError(400, "Bad quantity.");
-  update(sessionId, (s) => {
+  await update(sessionId, (s) => {
     mustBeMember(s, memberId);
     mustBeOpen(s);
     const item = s.items.find((i) => i.id === itemId);
@@ -281,8 +300,8 @@ export function setItemQuantity(sessionId: string, memberId: string, itemId: str
 // Host controls
 // ---------------------------------------------------------------------------
 
-export function lockSession(sessionId: string, memberId: string) {
-  update(sessionId, (s) => {
+export async function lockSession(sessionId: string, memberId: string) {
+  await update(sessionId, (s) => {
     mustBeHost(s, memberId);
     if (s.status === "open") {
       s.status = "locked";
@@ -292,8 +311,8 @@ export function lockSession(sessionId: string, memberId: string) {
 }
 
 /** Re-open a locked (not yet ordered) session for a few more minutes. */
-export function extendSession(sessionId: string, memberId: string, minutes: number) {
-  update(sessionId, (s) => {
+export async function extendSession(sessionId: string, memberId: string, minutes: number) {
+  await update(sessionId, (s) => {
     mustBeHost(s, memberId);
     mustNotBeOrdered(s);
     s.status = "open";
@@ -301,9 +320,9 @@ export function extendSession(sessionId: string, memberId: string, minutes: numb
   });
 }
 
-export function setSplitMethod(sessionId: string, memberId: string, method: SplitMethod) {
+export async function setSplitMethod(sessionId: string, memberId: string, method: SplitMethod) {
   if (!["equal", "proportional", "custom"].includes(method)) throw new SquadError(400, "Unknown split method.");
-  update(sessionId, (s) => {
+  await update(sessionId, (s) => {
     mustBeHost(s, memberId);
     mustNotBeOrdered(s);
     s.splitMethod = method;
@@ -311,13 +330,13 @@ export function setSplitMethod(sessionId: string, memberId: string, method: Spli
 }
 
 /** Pin (amount) or un-pin (null) a member's final amount for the custom split. */
-export function setCustomOverride(
+export async function setCustomOverride(
   sessionId: string,
   memberId: string,
   targetMemberId: string,
   amount: Paise | null,
 ) {
-  update(sessionId, (s) => {
+  await update(sessionId, (s) => {
     mustBeHost(s, memberId);
     mustBeMember(s, targetMemberId);
     mustNotBeOrdered(s);
@@ -327,8 +346,8 @@ export function setCustomOverride(
 }
 
 /** null = auto-apply the best coupon. */
-export function setCoupon(sessionId: string, memberId: string, couponCode: string | null) {
-  update(sessionId, (s) => {
+export async function setCoupon(sessionId: string, memberId: string, couponCode: string | null) {
+  await update(sessionId, (s) => {
     mustBeHost(s, memberId);
     mustNotBeOrdered(s);
     s.couponCode = couponCode;
@@ -372,11 +391,26 @@ export async function placeSquadOrder(sessionId: string, memberId: string): Prom
   });
 }
 
-export function setPaid(sessionId: string, memberId: string, targetMemberId: string, paid: boolean) {
-  update(sessionId, (s) => {
+export async function setPaid(sessionId: string, memberId: string, targetMemberId: string, paid: boolean) {
+  await update(sessionId, (s) => {
     mustBeHost(s, memberId);
     mustBeMember(s, targetMemberId);
     s.paid[targetMemberId] = paid;
+  });
+}
+
+/** Host removes someone who joined but never added anything (keeps the ledger tidy). */
+export async function removeMember(sessionId: string, memberId: string, targetMemberId: string) {
+  await update(sessionId, (s) => {
+    mustBeHost(s, memberId);
+    mustBeMember(s, targetMemberId);
+    mustNotBeOrdered(s);
+    if (targetMemberId === s.hostMemberId) throw new SquadError(400, "The host can't be removed.");
+    if (s.items.some((i) => i.memberId === targetMemberId))
+      throw new SquadError(409, "They have items in the cart, so they can't be removed.");
+    s.members = s.members.filter((m) => m.id !== targetMemberId);
+    delete s.paid[targetMemberId];
+    delete s.customOverrides[targetMemberId];
   });
 }
 
@@ -388,11 +422,11 @@ const DEMO_NAMES = ["Priya", "Rohan", "Sneha", "Kabir", "Ananya", "Vikram", "Mee
 
 /** Adds a simulated roommate who joins and picks 1–3 items. */
 export async function addDemoRoommate(sessionId: string): Promise<void> {
-  const s = load(sessionId);
+  const s = await load(sessionId);
   mustBeOpen(s);
   const taken = new Set(s.members.map((m) => m.name.toLowerCase()));
   const name = DEMO_NAMES.find((n) => !taken.has(n.toLowerCase())) ?? `Roommate ${s.members.length}`;
-  const { memberId } = joinSession(sessionId, name);
+  const { memberId } = await joinSession(sessionId, name);
   const { items } = await get_menu(s.restaurantId);
   const picks = [...items].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 3));
   for (const p of picks) await addItem(sessionId, memberId, p.id);

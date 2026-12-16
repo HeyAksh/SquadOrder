@@ -11,6 +11,7 @@ import {
   joinSession,
   lockSession,
   placeSquadOrder,
+  removeMember,
 } from "./store";
 
 // Use a real file so we can simulate a server restart by reopening it.
@@ -44,7 +45,7 @@ const newSquad = (windowMinutes = 20) =>
 describe("persistent store", () => {
   it("keeps members and cart items across a server restart", async () => {
     const { sessionId, memberId: host } = await newSquad();
-    const { memberId: priya } = joinSession(sessionId, "Priya");
+    const { memberId: priya } = await joinSession(sessionId, "Priya");
     await addItem(sessionId, host, "bb-03");
     await addItem(sessionId, priya, "bb-10");
     await addItem(sessionId, priya, "bb-10");
@@ -59,10 +60,25 @@ describe("persistent store", () => {
 
   it("does not lose concurrent adds from several people", async () => {
     const { sessionId } = await newSquad();
-    const ids = ["A", "B", "C", "D", "E"].map((n) => joinSession(sessionId, n).memberId);
+    const ids: string[] = [];
+    for (const n of ["A", "B", "C", "D", "E"]) ids.push((await joinSession(sessionId, n)).memberId);
     await Promise.all(ids.flatMap((m) => [addItem(sessionId, m, "bb-01"), addItem(sessionId, m, "bb-07")]));
     const v = await getSessionView(sessionId);
     expect(v.session.items).toHaveLength(10);
+  });
+
+  it("lets the host remove only members with no items", async () => {
+    const { sessionId, memberId: host } = await newSquad();
+    const { memberId: ghost } = await joinSession(sessionId, "Ghost");
+    const { memberId: eater } = await joinSession(sessionId, "Eater");
+    await addItem(sessionId, eater, "bb-01");
+    await expect(removeMember(sessionId, eater, ghost)).rejects.toMatchObject({ status: 403 });
+    await expect(removeMember(sessionId, host, eater)).rejects.toMatchObject({ status: 409 });
+    await expect(removeMember(sessionId, host, host)).rejects.toMatchObject({ status: 400 });
+    await removeMember(sessionId, host, ghost);
+    const v = await getSessionView(sessionId);
+    expect(v.session.members.map((m) => m.name)).toEqual(["Aakash", "Eater"]);
+    expect(v.session.paid[ghost]).toBeUndefined();
   });
 
   it("locks when the window ends, and persists the lock", async () => {
@@ -75,7 +91,7 @@ describe("persistent store", () => {
     expect((await getSessionView(sessionId)).session.status).toBe("locked");
     restartServer();
     expect((await getSessionView(sessionId)).session.status).toBe("locked");
-    expect(() => joinSession(sessionId, "Late")).toThrow(/window is closed/);
+    await expect(joinSession(sessionId, "Late")).rejects.toThrow(/window is closed/);
     vi.useRealTimers();
   });
 
@@ -97,7 +113,7 @@ describe("persistent store", () => {
     vi.setSystemTime(start);
     const { sessionId, memberId } = await newSquad();
     await addItem(sessionId, memberId, "bb-03");
-    lockSession(sessionId, memberId);
+    await lockSession(sessionId, memberId);
     const order = await placeSquadOrder(sessionId, memberId);
 
     vi.setSystemTime(start + 30_000);

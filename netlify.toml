@@ -1,0 +1,9 @@
+# Netlify picks up Next.js automatically (OpenNext adapter); this pins the basics.
+# Squads are stored in Netlify Blobs on Netlify (see src/lib/storage.ts) —
+# nothing to set up, the store is created on first write.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

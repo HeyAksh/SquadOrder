@@ -42,3 +42,4 @@ next-env.d.ts
 
 # SQLite data (sessions + mock orders)
 /.data/
+.netlify

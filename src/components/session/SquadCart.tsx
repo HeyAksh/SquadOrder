@@ -1,6 +1,7 @@
 "use client";
 
-import { Lock, Minus, Plus, ShoppingBag } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Lock, Minus, Plus, ShoppingBag, UserMinus } from "lucide-react";
 import { Avatar, Button, Money, VegMark, cx } from "@/components/ui";
 import type { SessionView } from "@/lib/client";
 import { formatINR } from "@/lib/money";
@@ -44,6 +45,29 @@ export function UnlockBanner({ view }: { view: SessionView }) {
   );
 }
 
+/** Host-only, two taps: "Remove" -> "Remove Kabir?" (resets after a few seconds). */
+export function RemoveMemberButton({ name, onRemove }: { name: string; onRemove: () => void }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button
+      onClick={() => (armed ? onRemove() : setArmed(true))}
+      className={cx(
+        "flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition",
+        armed ? "bg-red-600 text-white" : "text-muted hover:bg-black/5",
+      )}
+      aria-label={`Remove ${name} from the squad`}
+    >
+      <UserMinus className="h-3.5 w-3.5" />
+      {armed ? `Remove ${name}?` : "Remove"}
+    </button>
+  );
+}
+
 export function SquadCart({
   view,
   meId,
@@ -51,11 +75,13 @@ export function SquadCart({
   onSetQty,
   onLock,
   locking,
+  onRemoveMember,
 }: {
   view: SessionView;
   meId: string;
   freshIds: Set<string>;
   onSetQty: (itemId: string, qty: number) => void;
+  onRemoveMember?: (memberId: string) => void;
   onLock?: () => void;
   locking?: boolean;
 }) {
@@ -96,7 +122,11 @@ export function SquadCart({
                   {isMe && <span className="ml-1 font-semibold text-muted">(you)</span>}
                   {m.isHost && <span className="ml-1.5 rounded bg-ink px-1.5 py-0.5 text-[10px] font-bold text-white">HOST</span>}
                 </span>
-                <Money p={sub} className="text-sm font-bold" />
+                {items.length === 0 && isHost && !m.isHost && onRemoveMember ? (
+                  <RemoveMemberButton name={m.name} onRemove={() => onRemoveMember(m.id)} />
+                ) : (
+                  <Money p={sub} className="text-sm font-bold" />
+                )}
               </div>
               {items.length === 0 ? (
                 <p className="mt-1 pl-9 text-xs italic text-muted">{isMe ? "Add something from the menu" : "Still browsing the menu…"}</p>

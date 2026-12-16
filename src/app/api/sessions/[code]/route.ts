@@ -23,35 +23,38 @@ export async function POST(req: Request, { params }: Params) {
   return handle(async () => {
     switch (b.action) {
       case "join": {
-        const { memberId } = store.joinSession(code, String(b.name ?? ""));
+        const { memberId } = await store.joinSession(code, String(b.name ?? ""));
         return { memberId, view: await store.getSessionView(code) };
       }
       case "add":
         await store.addItem(code, me, String(b.menuItemId));
         break;
       case "setQty":
-        store.setItemQuantity(code, me, String(b.itemId), Number(b.quantity));
+        await store.setItemQuantity(code, me, String(b.itemId), Number(b.quantity));
         break;
       case "lock":
-        store.lockSession(code, me);
+        await store.lockSession(code, me);
         break;
       case "extend":
-        store.extendSession(code, me, Number(b.minutes ?? 5));
+        await store.extendSession(code, me, Number(b.minutes ?? 5));
         break;
       case "setSplit":
-        store.setSplitMethod(code, me, b.method as SplitMethod);
+        await store.setSplitMethod(code, me, b.method as SplitMethod);
         break;
       case "setOverride":
-        store.setCustomOverride(code, me, String(b.targetMemberId), b.amount == null ? null : Number(b.amount));
+        await store.setCustomOverride(code, me, String(b.targetMemberId), b.amount == null ? null : Number(b.amount));
         break;
       case "setCoupon":
-        store.setCoupon(code, me, b.couponCode ?? null);
+        await store.setCoupon(code, me, b.couponCode ?? null);
         break;
       case "placeOrder":
         await store.placeSquadOrder(code, me);
         break;
       case "setPaid":
-        store.setPaid(code, me, String(b.targetMemberId), Boolean(b.paid));
+        await store.setPaid(code, me, String(b.targetMemberId), Boolean(b.paid));
+        break;
+      case "removeMember":
+        await store.removeMember(code, me, String(b.targetMemberId));
         break;
       case "demoRoommate":
         await store.addDemoRoommate(code);

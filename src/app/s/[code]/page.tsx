@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, RotateCcw, UserPlus, X } from "lucide-react";
+import { ChevronRight, RotateCcw, UserPlus, WifiOff, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -47,7 +47,7 @@ function SquadRoom() {
   const demo = params.get("demo") === "1";
   // "Not you?" -> show the join screen. State, not just the URL, so auto-resume can't race it.
   const [forceNew, setForceNew] = useState(params.get("new") === "1");
-  const { view, error, act, clockOffset, refresh, setView } = useSessionView(code);
+  const { view, error, act, clockOffset, refresh, setView, reconnecting } = useSessionView(code);
   const gone = isGone(error);
 
   const [meId, setMeId] = useState<string | null>(params.get("m"));
@@ -236,6 +236,19 @@ function SquadRoom() {
     <div className="min-h-screen">
       <SquadHeader view={view} clockOffset={clockOffset} onShare={() => setShareOpen(true)} />
 
+      {reconnecting && (
+        <div
+          role="status"
+          className="animate-toast-in fixed left-1/2 top-20 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 shadow-lg"
+        >
+          <WifiOff className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">Reconnecting… others&apos; changes may be a little behind.</span>
+          <button onClick={refresh} className="shrink-0 rounded-lg px-2 py-1 font-bold underline underline-offset-2">
+            Retry
+          </button>
+        </div>
+      )}
+
       {resumedAs && (
         <div className="border-b border-emerald-100 bg-emerald-50">
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 text-sm text-emerald-900">
@@ -307,6 +320,7 @@ function SquadRoom() {
                 onSetQty={onSetQty}
                 onLock={isHost ? () => run("lock", { action: "lock" }) : undefined}
                 locking={busy === "lock"}
+                onRemoveMember={isHost ? (targetMemberId) => run("remove", { action: "removeMember", targetMemberId }) : undefined}
               />
             </aside>
           </div>

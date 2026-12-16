@@ -36,7 +36,7 @@
  * ============================================================================
  */
 import raw from "@/data/mock-restaurants.json";
-import { db } from "./db";
+import { storage } from "./storage";
 import { computeBill } from "./split";
 import type { Menu, MenuItem, Order, OrderLine, OrderStatus, Restaurant } from "./types";
 
@@ -167,23 +167,7 @@ export interface OrderCart {
   couponCode?: string | null;
 }
 
-/** Mock order book, persisted so tracking survives a server restart. */
-const ORDER_RETENTION_MS = 3 * 24 * 60 * 60_000;
-function saveOrder(order: Order) {
-  const conn = db();
-  conn.prepare("DELETE FROM mock_orders WHERE created_at < ?").run(Date.now() - ORDER_RETENTION_MS);
-  conn.prepare("INSERT INTO mock_orders (order_id, data, created_at) VALUES (?, ?, ?)").run(
-    order.orderId,
-    JSON.stringify(order),
-    order.placedAt,
-  );
-}
-function loadOrder(orderId: string): Order | null {
-  const row = db().prepare("SELECT data FROM mock_orders WHERE order_id = ?").get(orderId) as
-    | { data: string }
-    | undefined;
-  return row ? (JSON.parse(row.data) as Order) : null;
-}
+/** Mock order book lives in lib/storage.ts, so tracking survives a restart. */
 
 /** Seconds after placing at which each status is reached (compressed for demo). */
 const TIMELINE: { status: OrderStatus; afterSec: number }[] = [
@@ -239,7 +223,7 @@ export async function place_order(
     statusHistory: [{ status: "PLACED", at: now }],
     etaMinutes: restaurant.deliveryTimeMins,
   };
-  saveOrder(order);
+  await (await storage()).putOrder(order);
   return order;
 }
 
@@ -249,7 +233,7 @@ export async function place_order(
 
 export async function track_order(orderId: string): Promise<Order> {
   await latency();
-  const order = loadOrder(orderId);
+  const order = await (await storage()).getOrder(orderId);
   if (!order) throw new FoodMcpError("ORDER_NOT_FOUND", `No order ${orderId}`);
 
   const elapsedSec = (Date.now() - order.placedAt) / 1000;

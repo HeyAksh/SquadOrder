@@ -9,6 +9,7 @@ import { formatINR } from "@/lib/money";
 import { couponDiscount } from "@/lib/split";
 import type { MemberShare, SplitMethod } from "@/lib/types";
 import { SavingsHero } from "./Savings";
+import { RemoveMemberButton } from "./SquadCart";
 
 type Act = (body: Record<string, unknown>) => Promise<unknown>;
 
@@ -87,9 +88,26 @@ export function SplitReview({ view, meId, act }: { view: SessionView; meId: stri
           />
         ))}
         {idle.length > 0 && (
-          <p className="px-1 text-xs text-muted">
-            {idle.map((x) => x.name).join(", ")} didn&apos;t add anything, so they owe ₹0 and don&apos;t share fees.
-          </p>
+          <div className="px-1 text-xs text-muted">
+            <p>
+              {idle.map((x) => x.name).join(", ")} didn&apos;t add anything, so they owe ₹0 and don&apos;t share fees.
+            </p>
+            {isHost && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {idle
+                  .filter((x) => x.memberId !== s.hostMemberId)
+                  .map((x) => (
+                    <span key={x.memberId} className="flex items-center gap-1 rounded-lg bg-white py-0.5 pl-2 shadow-sm">
+                      <span className="font-bold text-ink">{x.name}</span>
+                      <RemoveMemberButton
+                        name={x.name}
+                        onRemove={() => run({ action: "removeMember", memberId: meId, targetMemberId: x.memberId })}
+                      />
+                    </span>
+                  ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
 

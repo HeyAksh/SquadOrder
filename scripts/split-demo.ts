@@ -10,10 +10,10 @@ async function main() {
     hostName: "Aakash", restaurantId: "rst_burger_baba", windowMinutes: 20,
     splitMethod: "equal", deliveryAddress: "Block C, 2nd floor",
   });
-  const priya = joinSession(sessionId, "Priya").memberId;
-  const rohan = joinSession(sessionId, "Rohan").memberId;
-  const sneha = joinSession(sessionId, "Sneha").memberId;
-  joinSession(sessionId, "Kabir"); // joins, orders nothing
+  const priya = (await joinSession(sessionId, "Priya")).memberId;
+  const rohan = (await joinSession(sessionId, "Rohan")).memberId;
+  const sneha = (await joinSession(sessionId, "Sneha")).memberId;
+  await joinSession(sessionId, "Kabir"); // joins, orders nothing
 
   for (const [who, ids] of [
     [aakash, ["bb-03", "bb-08"]], [priya, ["bb-02", "bb-10"]],
@@ -44,10 +44,10 @@ async function main() {
   };
 
   await show("EQUAL");
-  setSplitMethod(sessionId, aakash, "proportional");
+  await setSplitMethod(sessionId, aakash, "proportional");
   await show("PROPORTIONAL");
-  setSplitMethod(sessionId, aakash, "custom");
-  setCustomOverride(sessionId, aakash, rohan, 10000);
+  await setSplitMethod(sessionId, aakash, "custom");
+  await setCustomOverride(sessionId, aakash, rohan, 10000);
   await show("CUSTOM (Rohan pinned at ₹100)");
 }
 main();

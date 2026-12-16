@@ -13,23 +13,25 @@ npm install
 npm run dev            # http://localhost:3000
 ```
 
-To open it from phones on the same Wi-Fi, run `npm run dev -- -H 0.0.0.0` and visit `http://<your-laptop-ip>:3000`.
+To open it from phones on the same Wi-Fi, run `npm run build && npm start` (or `npm run dev -- -H 0.0.0.0`). When you open the app on `localhost`, the invite link and QR automatically use your laptop's Wi-Fi address, so phones can scan it directly.
 
 Other commands:
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests for the split maths and the adapter |
+| `npm test` | Unit tests: split maths, adapter, persistence (SQLite and Netlify Blobs) |
 | `npm run split:demo` | Prints a worked example of all three split methods |
 | `npm run build && npm start` | Production build (smoother for recording) |
 
-Squads and mock orders are saved in SQLite at `.data/squadorder.db` (Node's built-in `node:sqlite`, so there's nothing native to compile). They survive page refreshes and server restarts. Unordered squads are deleted 2 hours after their window closes, and ordered ones 24 hours after the order. Set `SQUADORDER_DB_PATH` to put the file somewhere else; delete `.data/` to start fresh.
+Locally, squads and mock orders are saved in SQLite at `.data/squadorder.db` (Node's built-in `node:sqlite`, so there's nothing native to compile). They survive page refreshes and server restarts. Unordered squads are deleted 2 hours after their window closes, and ordered ones 24 hours after the order. Set `SQUADORDER_DB_PATH` to put the file somewhere else; delete `.data/` to start fresh.
 
 ## Deploy
 
-Use a host that runs **one long-running Node server** with a writable disk, since squads live in a local SQLite file. Serverless hosts such as Vercel's default setup won't work.
+**Netlify (recommended):** in Netlify choose *Add new project → Import an existing project*, pick this repo, and deploy. `netlify.toml` sets the build command and Node 22; Netlify detects Next.js on its own. Netlify runs the app as serverless functions with no lasting disk, so on Netlify squads are stored in **Netlify Blobs** instead of SQLite (switched automatically at build time; nothing to configure). Squads survive refreshes and redeploys. Writes are compare-and-swap with retries, so two people adding at the same moment don't overwrite each other.
 
-**Render (free):** on render.com choose New → Blueprint, pick this repo, and apply. `render.yaml` sets the build/start commands and Node 22. Free instances sleep after ~15 min idle: the first visit takes about a minute to wake. **The free plan's disk is wiped when the instance sleeps or redeploys**, so squads survive refreshes but not a sleep. To keep them across sleeps, add a paid persistent disk mounted at `/var/data` and set `SQUADORDER_DB_PATH=/var/data/squadorder.db` (commented out in `render.yaml`). Open the site a minute before you present.
+**Render:** `render.yaml` still works (New → Blueprint). It uses the SQLite file, and the free plan's disk is wiped when the instance sleeps or redeploys. To keep squads across sleeps, add a paid disk at `/var/data` and set `SQUADORDER_DB_PATH=/var/data/squadorder.db`.
+
+You can force a backend with `SQUADORDER_STORAGE=blobs` or `sqlite` at build time.
 
 ## User journey
 
@@ -37,8 +39,8 @@ Use a host that runs **one long-running Node server** with a writable disk, sinc
 2. **Host setup** (`/new/[restaurantId]`): name, order window, split method, delivery address.
 3. **Share**: QR code, copy link, WhatsApp share, 6-character squad code.
 4. **Join** (`/s/CODE`): member enters a name only. If this device has been in the squad before, it offers "Continue as …".
-5. **Live cart**: everyone sees the same cart, updated every 2.5 s, with "Priya added Cold Coffee" toasts, per-person sections, a coupon-unlock progress bar and a running saving.
-6. **Lock & split**: the timer ends or the host locks the cart. Everyone sees the savings banner, per-person breakdowns, and the Equal / Proportional / Custom switch (host only). Under Custom the host pins amounts and the rest auto-adjusts.
+5. **Live cart**: everyone sees the same cart, updated every 2.5 s (paused while the tab is hidden; a "Reconnecting…" note shows if the connection drops), with "Priya added Cold Coffee" toasts, per-person sections, a coupon-unlock progress bar and a running saving.
+6. **Lock & split**: the timer ends or the host locks the cart. Everyone sees the savings banner, per-person breakdowns, and the Equal / Proportional / Custom switch (host only). Under Custom the host pins amounts and the rest auto-adjusts. The host can remove anyone who joined but added nothing.
 7. **One order**: the host places it through `foodMcpAdapter.place_order`. Tracking goes Placed → Confirmed → Cooking → On the way → Delivered in about 2 minutes.
 8. **Ledger**: each member sees "You owe Aakash ₹X", and the host ticks people off as paid.
 
@@ -55,7 +57,10 @@ src/
   lib/
     foodMcpAdapter.ts          the only gateway to restaurant data (see header comment)
     split.ts                   pure bill + split maths (tested in split.test.ts)
-    store.ts                   in-memory sessions and business rules
+    store.ts                   squad sessions and business rules
+    storage.ts                 persistence: SQLite locally, Netlify Blobs on Netlify
+    db.ts                      SQLite connection (node:sqlite)
+    lan.ts                     picks the laptop's Wi-Fi address for local share links
     types.ts                   domain model (all money in integer paise)
     money.ts                   ₹ formatting + exact largest-remainder allocation
     client.ts                  browser fetch helpers, polling hook, identity
