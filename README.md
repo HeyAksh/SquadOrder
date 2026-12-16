@@ -88,6 +88,8 @@ The home page can show **real restaurants that deliver to a location**, from Swi
 
 **Where sign-in works.** Swiggy only redirects back to addresses it has allowlisted. `http://localhost` is allowed, so with `npm run dev` the real login works on your laptop. The hosted site (`squadorder.netlify.app`) needs Swiggy to approve its callback URL first: apply at mcp.swiggy.com/builders/access (or email builders@swiggy.in) for `https://squadorder.netlify.app/api/swiggy/callback`. Until then, the site explains that and the demo restaurants keep working.
 
+**Sharing a localhost squad with anyone (no deploy).** The host stays on `http://localhost:3000` (so the Swiggy login works); roommates join through a free tunnel and never need Swiggy. Run `cloudflared tunnel --url http://localhost:3000`, copy the `https://….trycloudflare.com` address it prints, then start the app with `SQUADORDER_PUBLIC_URL=https://….trycloudflare.com npm run dev`. The share link, QR and WhatsApp message then use that public address.
+
 `SWIGGY_MCP_BASE` points the integration at another server (e.g. `https://mcp-staging.swiggy.com`, or a local fake for tests).
 
 ## Split rules (summary)

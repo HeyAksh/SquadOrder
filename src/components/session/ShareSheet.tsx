@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, MessageCircle, Wifi, X } from "lucide-react";
+import { Check, Copy, Globe, MessageCircle, Wifi, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
@@ -21,6 +21,7 @@ export function ShareSheet({
   const linkRef = useRef<HTMLInputElement>(null);
   // On localhost, swap in the laptop's Wi-Fi address so phones can actually open it.
   const [lanOrigin, setLanOrigin] = useState<string | null>(null);
+  const [originKind, setOriginKind] = useState<"lan" | "public">("lan");
   const origin = lanOrigin ?? (typeof window !== "undefined" ? window.location.origin : "");
   const link = `${origin}/s/${code}`;
   const message = `🍽️ ${hostName} is ordering from ${restaurantName} — add your food to our squad order and we all save on delivery!\n${link}`;
@@ -29,7 +30,10 @@ export function ShareSheet({
     if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return;
     fetch("/api/lan")
       .then((r) => r.json())
-      .then((d: { origin: string | null }) => setLanOrigin(d.origin))
+      .then((d: { origin: string | null; kind?: "lan" | "public" }) => {
+        setLanOrigin(d.origin);
+        setOriginKind(d.kind ?? "lan");
+      })
       .catch(() => {});
   }, []);
 
@@ -107,7 +111,15 @@ export function ShareSheet({
         )}
         {lanOrigin && (
           <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
-            <Wifi className="h-3.5 w-3.5" /> Using your Wi-Fi address so phones on the same network can join.
+            {originKind === "public" ? (
+              <>
+                <Globe className="h-3.5 w-3.5" /> Using your public link, so anyone can join from anywhere.
+              </>
+            ) : (
+              <>
+                <Wifi className="h-3.5 w-3.5" /> Using your Wi-Fi address so phones on the same network can join.
+              </>
+            )}
           </p>
         )}
         <a
