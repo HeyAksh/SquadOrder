@@ -327,7 +327,7 @@ function SquadRoom() {
 
           {/* Mobile bottom bar */}
           {tab === "menu" && (
-            <div className="fixed inset-x-0 bottom-0 z-30 p-3 lg:hidden">
+            <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[calc(0.75rem+var(--host-badge,0px))] lg:hidden">
               <button
                 onClick={() => setTab("cart")}
                 className="flex h-14 w-full items-center justify-between rounded-2xl bg-brand-500 px-4 text-white shadow-lg shadow-brand-500/30"
@@ -377,7 +377,7 @@ function SquadRoom() {
         <Button
           variant="dark"
           size="sm"
-          className="fixed bottom-24 right-4 z-40 shadow-lg lg:bottom-6"
+          className="fixed bottom-24 right-4 z-40 shadow-lg lg:bottom-[calc(1.5rem+var(--host-badge,0px))]"
           loading={busy === "demo"}
           onClick={() => run("demo", { action: "demoRoommate" })}
         >

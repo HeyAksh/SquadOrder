@@ -163,7 +163,7 @@ export function SplitReview({ view, meId, act }: { view: SessionView; meId: stri
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
       {isHost && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-white/95 p-4 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-white/95 p-4 pb-[calc(1rem+var(--host-badge,0px))] backdrop-blur">
           <div className="mx-auto flex max-w-2xl gap-2">
             <Button variant="secondary" size="lg" className="px-4" onClick={() => run({ action: "extend", memberId: meId, minutes: 5 })}>
               <RotateCcw className="h-4 w-4" /> <span className="hidden sm:inline">Reopen</span> +5 min

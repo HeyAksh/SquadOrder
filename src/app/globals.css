@@ -22,6 +22,8 @@ html {
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+  /* room for the host's "Powered by" badge (see HostBadgeSpacer) */
+  padding-bottom: var(--host-badge, 0px);
 }
 
 @keyframes flash-in {

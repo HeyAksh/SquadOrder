@@ -144,7 +144,7 @@ export default function NewSquad() {
 
       {error && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-black/5 bg-white/90 p-4 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 border-t border-black/5 bg-white/90 p-4 pb-[calc(1rem+var(--host-badge,0px))] backdrop-blur">
         <div className="mx-auto max-w-xl">
           <Button size="lg" className="w-full" disabled={!name.trim()} loading={busy} onClick={start}>
             <Clock className="h-5 w-5" /> Start {windowMinutes}-min squad
