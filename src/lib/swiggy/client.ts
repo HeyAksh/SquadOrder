@@ -5,8 +5,6 @@
  * Only READ tools are ever called from SquadOrder (search_restaurants,
  * get_restaurant_menu). Ordering stays simulated by design.
  */
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SWIGGY_BASE, SwiggyAuthError, accessToken } from "./auth";
 
 /** Read tools only: a guard so nothing here can place or change a real order. */
@@ -53,6 +51,11 @@ export function readToolData<T>(result: {
 type Call = <T>(name: string, args: Record<string, unknown>) => Promise<T>;
 
 async function withConnection<R>(token: string, fn: (call: Call) => Promise<R>): Promise<R> {
+  // Loaded on demand so squad routes never pull the MCP SDK in.
+  const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
+    import("@modelcontextprotocol/sdk/client/index.js"),
+    import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
+  ]);
   const transport = new StreamableHTTPClientTransport(new URL(`${SWIGGY_BASE}/food`), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   });
