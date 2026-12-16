@@ -286,7 +286,7 @@ export function PayRestaurantSheet({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
       onClick={stage === "processing" ? undefined : onClose}
     >
-      <div className="animate-toast-in w-full max-w-sm rounded-t-3xl bg-white p-6 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="animate-toast-in w-full max-w-sm rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+var(--host-badge,0px))] sm:rounded-3xl sm:pb-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-extrabold">Pay {r.name}</h2>
