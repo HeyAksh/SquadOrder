@@ -10,6 +10,7 @@ export async function POST(req: Request) {
       windowMinutes: Number(body.windowMinutes ?? 20),
       splitMethod: body.splitMethod ?? "equal",
       deliveryAddress: String(body.deliveryAddress ?? ""),
+      hostUpiId: body.hostUpiId == null ? null : String(body.hostUpiId),
     }),
   );
 }

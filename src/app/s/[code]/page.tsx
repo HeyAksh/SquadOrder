@@ -23,6 +23,7 @@ import {
   type Identity,
   type SessionView,
 } from "@/lib/client";
+import { formatINR } from "@/lib/money";
 import type { CartItem, Menu } from "@/lib/types";
 
 export default function Page() {
@@ -143,6 +144,22 @@ function SquadRoom() {
       setTimeout(() => setFreshIds(new Set()), 2000);
     }
     if (p.session.status === "open" && view.session.status === "locked") toast("🔒 Cart locked. Time to split the bill.");
+    // Payments: the host hears about claims; members hear when they're confirmed or the QR appears.
+    const isHostNow = view.session.hostMemberId === me.id;
+    const claims = view.session.paymentClaims ?? {};
+    const oldClaims = p.session.paymentClaims ?? {};
+    if (isHostNow) {
+      for (const id of Object.keys(claims)) {
+        if (oldClaims[id] == null) {
+          const share = view.split.shares.find((x) => x.memberId === id);
+          toast(`💸 ${name(id)} says they paid you${share ? ` ${formatINR(share.final)}` : ""}. Confirm when it arrives.`, name(id));
+        }
+      }
+    } else {
+      if (!p.session.paid[me.id] && view.session.paid[me.id]) toast(`✅ ${name(view.session.hostMemberId)} confirmed your payment`);
+      if (view.session.status === "ordered" && !p.session.hostUpiId && view.session.hostUpiId)
+        toast(`📲 ${name(view.session.hostMemberId)} added their UPI. Your pay QR is ready.`);
+    }
     // The payoff moment: everyone in the squad sees the booking animation when the order lands.
     if (p.session.status !== "ordered" && view.session.status === "ordered") setCelebrate(true);
   }, [view, me, toast]);

@@ -41,8 +41,8 @@ You can force a backend with `SQUADORDER_STORAGE=blobs` or `sqlite` at build tim
 4. **Join** (`/s/CODE`): member enters a name only. If this device has been in the squad before, it offers "Continue as …".
 5. **Live cart**: everyone sees the same cart, updated every 2.5 s (paused while the tab is hidden; a "Reconnecting…" note shows if the connection drops), with "Priya added Cold Coffee" toasts, per-person sections, a coupon-unlock progress bar and a running saving.
 6. **Lock & split**: the timer ends or the host locks the cart. Everyone sees the savings banner, per-person breakdowns, and the Equal / Proportional / Custom switch (host only). Under Custom the host pins amounts and the rest auto-adjusts. The host can remove anyone who joined but added nothing.
-7. **One order**: the host places it through `foodMcpAdapter.place_order`. Tracking goes Placed → Confirmed → Cooking → On the way → Delivered in about 2 minutes.
-8. **Ledger**: each member sees "You owe Aakash ₹X", and the host ticks people off as paid.
+7. **One order**: the host taps *Pay & place order*, pays the restaurant on a demo payment screen (clearly marked; the restaurants are mock, so no real money moves), and the order goes through `foodMcpAdapter.place_order`. Tracking goes Placed → Confirmed → Cooking → On the way → Delivered in about 2 minutes.
+8. **Pay the host back (real UPI)**: if the host added a UPI ID (on the setup page or later), every member sees a UPI QR for their exact share, plus an *Open UPI app* button on phones. It's a standard `upi://pay` link, so GPay, PhonePe, Paytm and BHIM all read it and the money goes straight from their bank to the host's. Members tap *I've paid*, the host gets a toast and taps *Confirm* in the ledger. The home page's "Your squads" list shows what each person still owes.
 
 ### Recording tips
 
@@ -60,6 +60,7 @@ src/
     store.ts                   squad sessions and business rules
     storage.ts                 persistence: SQLite locally, Netlify Blobs on Netlify
     db.ts                      SQLite connection (node:sqlite)
+    upi.ts                     UPI ID validation + upi://pay QR links
     lan.ts                     picks the laptop's Wi-Fi address for local share links
     types.ts                   domain model (all money in integer paise)
     money.ts                   ₹ formatting + exact largest-remainder allocation

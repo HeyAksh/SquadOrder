@@ -52,7 +52,7 @@ describe("Netlify Blobs backend", () => {
     expect(v.session.members).toHaveLength(5);
 
     await store.lockSession(sessionId, host);
-    const order = await store.placeSquadOrder(sessionId, host);
+    const order = await store.placeSquadOrder(sessionId, host, { confirmed: true });
     const after = await store.getSessionView(sessionId);
     expect(after.session.status).toBe("ordered");
     expect(after.order?.orderId).toBe(order.orderId);

@@ -48,10 +48,16 @@ export async function POST(req: Request, { params }: Params) {
         await store.setCoupon(code, me, b.couponCode ?? null);
         break;
       case "placeOrder":
-        await store.placeSquadOrder(code, me);
+        await store.placeSquadOrder(code, me, { confirmed: b.paymentConfirmed === true });
         break;
       case "setPaid":
         await store.setPaid(code, me, String(b.targetMemberId), Boolean(b.paid));
+        break;
+      case "setUpi":
+        await store.setHostUpi(code, me, b.upiId == null ? null : String(b.upiId));
+        break;
+      case "claimPaid":
+        await store.claimPaid(code, me, b.claimed !== false);
         break;
       case "removeMember":
         await store.removeMember(code, me, String(b.targetMemberId));

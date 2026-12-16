@@ -8,6 +8,7 @@ import type { SessionView } from "@/lib/client";
 import { formatINR } from "@/lib/money";
 import { couponDiscount } from "@/lib/split";
 import type { MemberShare, SplitMethod } from "@/lib/types";
+import { HostUpiCard, PayRestaurantSheet } from "./Payments";
 import { SavingsHero } from "./Savings";
 import { RemoveMemberButton } from "./SquadCart";
 
@@ -17,7 +18,7 @@ export function SplitReview({ view, meId, act }: { view: SessionView; meId: stri
   const { session: s, split, restaurant: r } = view;
   const isHost = s.hostMemberId === meId;
   const host = s.members.find((m) => m.isHost)!;
-  const [placing, setPlacing] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (body: Record<string, unknown>) => {
@@ -44,6 +45,8 @@ export function SplitReview({ view, meId, act }: { view: SessionView; meId: stri
       </div>
 
       <SavingsHero split={split} meId={meId} />
+
+      {isHost && <HostUpiCard view={view} meId={meId} act={act} />}
 
       {/* Split method */}
       <Card className="p-4">
@@ -171,18 +174,24 @@ export function SplitReview({ view, meId, act }: { view: SessionView; meId: stri
             <Button
               size="lg"
               className="flex-1"
-              loading={placing}
               disabled={split.errors.length > 0 || split.bill.total === 0}
-              onClick={async () => {
-                setPlacing(true);
-                await run({ action: "placeOrder", memberId: meId });
-                setPlacing(false);
-              }}
+              onClick={() => setPaying(true)}
             >
-              <Send className="h-5 w-5" /> Place 1 squad order · {formatINR(split.bill.total)}
+              <Send className="h-5 w-5" /> Pay & place order · {formatINR(split.bill.total)}
             </Button>
           </div>
         </div>
+      )}
+
+      {paying && (
+        <PayRestaurantSheet
+          view={view}
+          onClose={() => setPaying(false)}
+          onPaid={async () => {
+            await act({ action: "placeOrder", memberId: meId, paymentConfirmed: true });
+            setPaying(false);
+          }}
+        />
       )}
     </div>
   );

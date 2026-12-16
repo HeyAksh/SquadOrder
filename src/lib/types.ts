@@ -107,6 +107,13 @@ export interface CartItem {
   addedAt: number;
 }
 
+export interface RestaurantPayment {
+  method: "UPI_DEMO";
+  ref: string;
+  amount: Paise;
+  paidAt: number;
+}
+
 export interface Session {
   id: string; // short, link-friendly code e.g. "K7QX2M"
   restaurantId: string;
@@ -122,8 +129,14 @@ export interface Session {
   couponCode: string | null;
   members: Member[];
   items: CartItem[];
-  /** memberId -> has paid the host back. UI-level ledger only. */
+  /** memberId -> host has confirmed they were paid back. */
   paid: Record<string, boolean>;
+  /** Host's UPI ID; members get a QR to pay their share to it. */
+  hostUpiId: string | null;
+  /** memberId -> when they tapped "I've paid" (awaiting host confirmation). */
+  paymentClaims: Record<string, number>;
+  /** The host's payment to the restaurant (simulated: restaurants are mock). */
+  restaurantPayment: RestaurantPayment | null;
   orderId: string | null;
   orderedAt: number | null;
   /** After this the session is deleted (see retention rules in lib/store.ts). */

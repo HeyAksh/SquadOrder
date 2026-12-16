@@ -6,6 +6,7 @@ import { Avatar, Card, Money, VegMark, cx } from "@/components/ui";
 import type { SessionView } from "@/lib/client";
 import { formatINR } from "@/lib/money";
 import type { OrderStatus } from "@/lib/types";
+import { HostUpiCard, PayHostCard } from "./Payments";
 import { SavingsHero } from "./Savings";
 
 type Act = (body: Record<string, unknown>) => Promise<unknown>;
@@ -109,40 +110,30 @@ export function OrderPanel({ view, meId, act }: { view: SessionView; meId: strin
           {me && me.subtotal > 0 && (
             <p className="mt-2 text-xs text-muted">Your own share: {formatINR(me.final)}</p>
           )}
+          {s.restaurantPayment && (
+            <p className="mt-1 text-xs text-muted">
+              Restaurant payment {s.restaurantPayment.ref} (demo) · {formatINR(s.restaurantPayment.amount)}
+            </p>
+          )}
         </Card>
       ) : (
-        me && (
-          <Card className={cx("p-5", s.paid[meId] ? "bg-emerald-50" : "")}>
-            <p className="text-sm font-bold text-muted">{s.paid[meId] ? `You've paid ${host.name}` : `You owe ${host.name}`}</p>
-            <p className="mt-1 flex items-center gap-3 text-4xl font-extrabold">
-              <Money p={me.final} />
-              {s.paid[meId] ? (
-                <span className="flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-sm text-white">
-                  <Check className="h-4 w-4" /> Paid
-                </span>
-              ) : (
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-800">Pending</span>
-              )}
-            </p>
-            {me.saved > 0 && (
-              <p className="mt-2 text-sm font-semibold text-emerald-700">
-                That&apos;s {formatINR(me.saved)} less than ordering the same food alone ({formatINR(me.soloCost)}).
-              </p>
-            )}
-            {!s.paid[meId] && <p className="mt-2 text-xs text-muted">Pay {host.name} however you usually do; they&apos;ll tick you off here.</p>}
-          </Card>
-        )
+        <PayHostCard view={view} meId={meId} act={act} />
       )}
+
+      {isHost && <HostUpiCard view={view} meId={meId} act={act} compact />}
 
       {/* Ledger */}
       <Card className="p-4">
-        <h3 className="mb-2 text-sm font-extrabold">Squad ledger {isHost && <span className="font-semibold text-muted">· tap to mark paid</span>}</h3>
+        <h3 className="mb-2 text-sm font-extrabold">
+          Squad ledger {isHost && <span className="font-semibold text-muted">· confirm once the money arrives</span>}
+        </h3>
         <div className="divide-y divide-black/5">
           {split.shares
             .filter((x) => x.subtotal > 0)
             .map((x) => {
               const isHostRow = x.memberId === s.hostMemberId;
               const paid = s.paid[x.memberId];
+              const claimed = !paid && s.paymentClaims[x.memberId] != null;
               return (
                 <div key={x.memberId} className="flex items-center gap-3 py-2.5">
                   <Avatar name={x.name} size={34} />
@@ -151,7 +142,9 @@ export function OrderPanel({ view, meId, act }: { view: SessionView; meId: strin
                       {x.name}
                       {x.memberId === meId && <span className="ml-1 font-semibold text-muted">(you)</span>}
                     </p>
-                    <p className="text-xs text-muted">{isHostRow ? "Paid the restaurant" : paid ? "Settled up" : `Owes ${host.name}`}</p>
+                    <p className={cx("text-xs", claimed ? "font-bold text-sky-700" : "text-muted")}>
+                      {isHostRow ? "Paid the restaurant" : paid ? "Settled up" : claimed ? "Says they've paid" : `Owes ${host.name}`}
+                    </p>
                   </div>
                   <Money p={x.final} className="text-sm font-extrabold" />
                   {isHostRow ? (
@@ -162,12 +155,28 @@ export function OrderPanel({ view, meId, act }: { view: SessionView; meId: strin
                       onClick={() => act({ action: "setPaid", memberId: meId, targetMemberId: x.memberId, paid: !paid })}
                       className={cx(
                         "flex w-24 items-center justify-center gap-1 rounded-full py-1.5 text-xs font-extrabold transition",
-                        paid ? "bg-emerald-600 text-white" : "border border-black/15 bg-white text-ink",
-                        isHost && !paid && "hover:border-emerald-600 hover:text-emerald-700",
+                        paid
+                          ? "bg-emerald-600 text-white"
+                          : claimed
+                            ? isHost
+                              ? "bg-sky-600 text-white shadow-sm shadow-sky-600/30"
+                              : "bg-sky-100 text-sky-800"
+                            : "border border-black/15 bg-white text-ink",
+                        isHost && !paid && !claimed && "hover:border-emerald-600 hover:text-emerald-700",
                         !isHost && "cursor-default",
                       )}
                     >
-                      {paid ? <><Check className="h-3.5 w-3.5" /> Paid</> : isHost ? "Mark paid" : "Pending"}
+                      {paid ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" /> Paid
+                        </>
+                      ) : claimed ? (
+                        isHost ? "Confirm" : "Checking"
+                      ) : isHost ? (
+                        "Mark paid"
+                      ) : (
+                        "Pending"
+                      )}
                     </button>
                   )}
                 </div>

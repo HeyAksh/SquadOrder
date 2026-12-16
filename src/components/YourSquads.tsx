@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Countdown } from "@/components/session/SquadHeader";
 import { Card, Pill, RestaurantArt } from "@/components/ui";
 import { api, forgetSquad, getSavedSquads, isGone, type SavedSquad, type SessionView } from "@/lib/client";
+import { formatINR } from "@/lib/money";
 
 interface Live {
   saved: SavedSquad;
@@ -70,6 +71,7 @@ export function YourSquads() {
                     {saved.memberId === s.hostMemberId ? "You're hosting" : `${host}'s squad · you're ${saved.name}`} ·{" "}
                     {s.members.length} people · <span className="font-mono">#{s.id}</span>
                   </p>
+                  <PaymentLine view={view} memberId={saved.memberId} />
                 </div>
                 {s.status === "open" && (
                   <Pill tone="brand">
@@ -86,4 +88,28 @@ export function YourSquads() {
       </div>
     </section>
   );
+}
+
+/** After the order: what this person still owes, or (host) what's left to collect. */
+function PaymentLine({ view, memberId }: { view: SessionView; memberId: string }) {
+  const s = view.session;
+  if (s.status !== "ordered") return null;
+  const host = s.members.find((m) => m.isHost)?.name ?? "the host";
+  if (memberId === s.hostMemberId) {
+    const owing = view.split.shares.filter((x) => x.final > 0 && x.memberId !== s.hostMemberId && !s.paid[x.memberId]);
+    if (owing.length === 0) return <p className="mt-0.5 text-xs font-bold text-emerald-700">Everyone has paid you back</p>;
+    const claims = owing.filter((x) => s.paymentClaims?.[x.memberId] != null).length;
+    return (
+      <p className="mt-0.5 truncate text-xs font-bold text-amber-700">
+        {formatINR(owing.reduce((t, x) => t + x.final, 0))} still to collect
+        {claims > 0 && <span className="text-sky-700"> · {claims} to confirm</span>}
+      </p>
+    );
+  }
+  const me = view.split.shares.find((x) => x.memberId === memberId);
+  if (!me || me.final <= 0) return null;
+  if (s.paid[memberId]) return <p className="mt-0.5 text-xs font-bold text-emerald-700">Paid {host} {formatINR(me.final)}</p>;
+  if (s.paymentClaims?.[memberId] != null)
+    return <p className="mt-0.5 text-xs font-bold text-sky-700">Waiting for {host} to confirm {formatINR(me.final)}</p>;
+  return <p className="mt-0.5 text-xs font-bold text-amber-700">Pay {host} {formatINR(me.final)} · tap for QR</p>;
 }

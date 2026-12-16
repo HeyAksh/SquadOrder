@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Clock, MapPin, Star } from "lucide-react";
+import { ArrowLeft, Check, Clock, MapPin, QrCode, Star } from "lucide-react";
 import { SPLIT_OPTIONS } from "@/components/splitOptions";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -9,6 +9,8 @@ import { Button, Card, Logo, RestaurantArt, Spinner, cx } from "@/components/ui"
 import { api, saveIdentity } from "@/lib/client";
 import { formatINR } from "@/lib/money";
 import type { Menu, SplitMethod } from "@/lib/types";
+import { isValidUpiId } from "@/lib/upi";
+import { UPI_STORAGE_KEY } from "@/components/session/Payments";
 
 const WINDOWS = [10, 15, 20, 30, 45];
 
@@ -22,14 +24,20 @@ export default function NewSquad() {
   const [windowMinutes, setWindow] = useState(20);
   const [splitMethod, setSplit] = useState<SplitMethod>("proportional");
   const [address, setAddress] = useState("Room 214, Block C, North Campus Hostels");
+  const [upi, setUpi] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api<Menu>(`/api/restaurants/${restaurantId}/menu`).then(setMenu).catch((e) => setError(e.message));
     setName(localStorage.getItem("squadorder:name") ?? "");
+    setUpi(localStorage.getItem(UPI_STORAGE_KEY) ?? "");
   }, [restaurantId]);
 
   async function start() {
+    if (upi.trim() && !isValidUpiId(upi)) {
+      setError("That UPI ID doesn't look right (e.g. name@okaxis). Leave it empty to add it later.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -39,7 +47,9 @@ export default function NewSquad() {
         windowMinutes,
         splitMethod,
         deliveryAddress: address,
+        hostUpiId: upi.trim() || null,
       });
+      if (upi.trim()) localStorage.setItem(UPI_STORAGE_KEY, upi.trim().toLowerCase());
       localStorage.setItem("squadorder:name", name.trim());
       saveIdentity(res.sessionId, { memberId: res.memberId, name: name.trim() });
       router.push(`/s/${res.sessionId}?m=${res.memberId}&share=1`);
@@ -134,6 +144,23 @@ export default function NewSquad() {
         <div className="flex items-center gap-2 rounded-xl border border-black/10 bg-white px-3 focus-within:border-brand-500">
           <MapPin className="h-5 w-5 shrink-0 text-brand-500" />
           <input value={address} onChange={(e) => setAddress(e.target.value)} className="h-12 w-full bg-transparent text-sm font-semibold outline-none" />
+        </div>
+      </Section>
+
+      <Section label="Your UPI ID (optional)" hint="Roommates get a QR for their exact share that pays you directly. You can add it later.">
+        <div className="flex items-center gap-2 rounded-xl border border-black/10 bg-white px-3 focus-within:border-brand-500">
+          <QrCode className="h-5 w-5 shrink-0 text-brand-500" />
+          <input
+            value={upi}
+            onChange={(e) => setUpi(e.target.value)}
+            placeholder="yourname@okaxis"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="Your UPI ID"
+            className="h-12 w-full bg-transparent font-mono text-sm font-semibold outline-none"
+          />
         </div>
       </Section>
 

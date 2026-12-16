@@ -22,6 +22,7 @@
 import { storage } from "./storage";
 import { get_menu, place_order, track_order } from "./foodMcpAdapter";
 import { computeSplit } from "./split";
+import { isValidUpiId, normalizeUpiId } from "./upi";
 import type {
   CartItem,
   Member,
@@ -86,6 +87,10 @@ async function read(sessionId: string): Promise<{ s: Session; version: string }>
   const got = await st.getSession(sessionId.toUpperCase());
   if (!got) throw new SquadError(404, "This squad doesn't exist, or it has expired.");
   const s = got.doc;
+  // Squads saved before payments existed.
+  s.hostUpiId ??= null;
+  s.paymentClaims ??= {};
+  s.restaurantPayment ??= null;
   if (now >= s.expiresAt) {
     await st.deleteSession(s.id);
     throw new SquadError(410, "This squad has expired.");
@@ -190,6 +195,7 @@ export async function createSession(input: {
   windowMinutes: number;
   splitMethod: SplitMethod;
   deliveryAddress: string;
+  hostUpiId?: string | null;
 }): Promise<{ sessionId: string; memberId: string }> {
   const hostName = input.hostName.trim().slice(0, 24);
   if (!hostName) throw new SquadError(400, "Please enter your name.");
@@ -197,6 +203,7 @@ export async function createSession(input: {
     throw new SquadError(400, "Window must be between 1 and 120 minutes.");
   if (!["equal", "proportional", "custom"].includes(input.splitMethod))
     throw new SquadError(400, "Unknown split method.");
+  const hostUpiId = cleanUpi(input.hostUpiId);
   await get_menu(input.restaurantId); // validates the restaurant exists
 
   const now = Date.now();
@@ -216,6 +223,9 @@ export async function createSession(input: {
     members: [host],
     items: [],
     paid: { [host.id]: true }, // the host fronts the bill, so they're "paid"
+    hostUpiId,
+    paymentClaims: {},
+    restaurantPayment: null,
     orderId: null,
     orderedAt: null,
     expiresAt: 0,
@@ -228,6 +238,13 @@ export async function createSession(input: {
     if (attempt > 20) throw new SquadError(503, "Couldn't create a squad, please try again.");
   }
   return { sessionId: session.id, memberId: host.id };
+}
+
+/** "" / null -> null; otherwise must look like handle@bank. */
+function cleanUpi(raw: string | null | undefined): string | null {
+  if (raw == null || raw.trim() === "") return null;
+  if (!isValidUpiId(raw)) throw new SquadError(400, "That doesn't look like a UPI ID (e.g. name@okaxis).");
+  return normalizeUpiId(raw);
 }
 
 export async function joinSession(sessionId: string, name: string): Promise<{ memberId: string }> {
@@ -354,7 +371,17 @@ export async function setCoupon(sessionId: string, memberId: string, couponCode:
   });
 }
 
-export async function placeSquadOrder(sessionId: string, memberId: string): Promise<Order> {
+/**
+ * Place the one consolidated order. `payment.confirmed` stands in for the
+ * host's payment to the restaurant: with the real Swiggy MCP, checkout and
+ * payment happen on Swiggy's side; here the UI shows a demo QR and the host
+ * taps "Simulate payment".
+ */
+export async function placeSquadOrder(
+  sessionId: string,
+  memberId: string,
+  payment: { confirmed: boolean },
+): Promise<Order> {
   // Validate on a snapshot...
   const view = await getSessionView(sessionId);
   const s = view.session;
@@ -363,6 +390,7 @@ export async function placeSquadOrder(sessionId: string, memberId: string): Prom
   if (s.status === "open") throw new SquadError(409, "Lock the cart before placing the order.");
   if (s.items.length === 0) throw new SquadError(409, "The cart is empty.");
   if (view.split.errors.length) throw new SquadError(409, view.split.errors[0]);
+  if (!payment?.confirmed) throw new SquadError(402, "Pay the restaurant to place the order.");
 
   // Merge identical items across members into single order lines.
   const merged = new Map<string, number>();
@@ -386,6 +414,12 @@ export async function placeSquadOrder(sessionId: string, memberId: string): Prom
     if (latest.status === "ordered" && latest.orderId) return order;
     latest.orderId = order.orderId;
     latest.orderedAt = order.placedAt;
+    latest.restaurantPayment = {
+      method: "UPI_DEMO",
+      ref: `DEMO${order.orderId.slice(-8)}`,
+      amount: order.billTotal,
+      paidAt: order.placedAt,
+    };
     latest.status = "ordered";
     return order;
   });
@@ -396,6 +430,28 @@ export async function setPaid(sessionId: string, memberId: string, targetMemberI
     mustBeHost(s, memberId);
     mustBeMember(s, targetMemberId);
     s.paid[targetMemberId] = paid;
+    delete s.paymentClaims[targetMemberId]; // confirmed, or the host says it didn't arrive
+  });
+}
+
+/** Host sets (or clears) the UPI ID members pay their share to. */
+export async function setHostUpi(sessionId: string, memberId: string, upiId: string | null) {
+  const clean = cleanUpi(upiId);
+  await update(sessionId, (s) => {
+    mustBeHost(s, memberId);
+    s.hostUpiId = clean;
+  });
+}
+
+/** A member says they've paid the host (or takes it back). The host confirms with setPaid. */
+export async function claimPaid(sessionId: string, memberId: string, claimed: boolean) {
+  await update(sessionId, (s) => {
+    mustBeMember(s, memberId);
+    if (s.hostMemberId === memberId) throw new SquadError(400, "The host doesn't owe themselves.");
+    if (s.status !== "ordered") throw new SquadError(409, "Pay once the order is placed and the amounts are final.");
+    if (s.paid[memberId]) return;
+    if (claimed) s.paymentClaims[memberId] = Date.now();
+    else delete s.paymentClaims[memberId];
   });
 }
 

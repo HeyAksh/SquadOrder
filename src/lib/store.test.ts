@@ -12,6 +12,9 @@ import {
   lockSession,
   placeSquadOrder,
   removeMember,
+  claimPaid,
+  setHostUpi,
+  setPaid,
 } from "./store";
 
 // Use a real file so we can simulate a server restart by reopening it.
@@ -81,6 +84,38 @@ describe("persistent store", () => {
     expect(v.session.paid[ghost]).toBeUndefined();
   });
 
+  it("runs the payment flow: host UPI, restaurant payment, claims, confirmation", async () => {
+    const { sessionId, memberId: host } = await newSquad();
+    const { memberId: priya } = await joinSession(sessionId, "Priya");
+    await addItem(sessionId, host, "bb-03");
+    await addItem(sessionId, priya, "bb-10");
+
+    await expect(setHostUpi(sessionId, priya, "priya@ybl")).rejects.toMatchObject({ status: 403 });
+    await expect(setHostUpi(sessionId, host, "not a upi")).rejects.toMatchObject({ status: 400 });
+    await setHostUpi(sessionId, host, " Aakash.K@OkAxis ");
+    expect((await getSessionView(sessionId)).session.hostUpiId).toBe("aakash.k@okaxis");
+
+    // Can't claim before the amounts are final.
+    await expect(claimPaid(sessionId, priya, true)).rejects.toMatchObject({ status: 409 });
+
+    await lockSession(sessionId, host);
+    await expect(placeSquadOrder(sessionId, host, { confirmed: false })).rejects.toMatchObject({ status: 402 });
+    const order = await placeSquadOrder(sessionId, host, { confirmed: true });
+    let v = await getSessionView(sessionId);
+    expect(v.session.restaurantPayment).toMatchObject({ method: "UPI_DEMO", amount: order.billTotal });
+
+    await expect(claimPaid(sessionId, host, true)).rejects.toMatchObject({ status: 400 });
+    await claimPaid(sessionId, priya, true);
+    v = await getSessionView(sessionId);
+    expect(v.session.paymentClaims[priya]).toBeTypeOf("number");
+    expect(v.session.paid[priya]).toBe(false);
+
+    await setPaid(sessionId, host, priya, true); // host confirms
+    v = await getSessionView(sessionId);
+    expect(v.session.paid[priya]).toBe(true);
+    expect(v.session.paymentClaims[priya]).toBeUndefined();
+  });
+
   it("locks when the window ends, and persists the lock", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
@@ -114,7 +149,7 @@ describe("persistent store", () => {
     const { sessionId, memberId } = await newSquad();
     await addItem(sessionId, memberId, "bb-03");
     await lockSession(sessionId, memberId);
-    const order = await placeSquadOrder(sessionId, memberId);
+    const order = await placeSquadOrder(sessionId, memberId, { confirmed: true });
 
     vi.setSystemTime(start + 30_000);
     restartServer();
