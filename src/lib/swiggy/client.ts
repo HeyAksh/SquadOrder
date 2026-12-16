@@ -8,7 +8,9 @@
 import { SWIGGY_BASE, SwiggyAuthError, accessToken } from "./auth";
 
 /** Read tools only: a guard so nothing here can place or change a real order. */
-const ALLOWED_TOOLS = new Set(["search_restaurants", "get_restaurant_menu", "search_menu"]);
+// get_addresses is a pure read: it's only used to find an address id that
+// Swiggy's menu tool accepts. The id is used in the call and never stored.
+const ALLOWED_TOOLS = new Set(["search_restaurants", "get_restaurant_menu", "search_menu", "get_addresses"]);
 
 import { SwiggyToolError } from "./errors";
 export { SwiggyToolError };

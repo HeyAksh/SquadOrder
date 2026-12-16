@@ -322,15 +322,21 @@ export async function snapshotSwiggyMenu(sid: string | undefined, restaurantId: 
   if (!isSwiggyId(restaurantId)) throw new FoodMcpError("RESTAURANT_NOT_FOUND", "Not a Swiggy restaurant");
   const st = await storage();
   const pages = await withSwiggy(sid, async (call) => {
+    // Try the picked coordinates first. Swiggy's live server can insist on
+    // one of the user's saved addresses instead; then use their default one.
+    let where: Record<string, unknown> = { latitude: lat, longitude: lng };
+    const fetchPage = async (page: number) => {
+      try {
+        return await call<RawMenuPage>("get_restaurant_menu", { restaurantId: fromSwiggyId(restaurantId), ...where, page, pageSize: 8 });
+      } catch (e) {
+        if (page !== 1 || !/addressId/i.test((e as Error).message)) throw e;
+        where = { addressId: await defaultAddressId(call) };
+        return call<RawMenuPage>("get_restaurant_menu", { restaurantId: fromSwiggyId(restaurantId), ...where, page, pageSize: 8 });
+      }
+    };
     const out: RawMenuPage[] = [];
     for (let page = 1; page <= 5; page++) {
-      const p = await call<RawMenuPage>("get_restaurant_menu", {
-        restaurantId: fromSwiggyId(restaurantId),
-        latitude: lat,
-        longitude: lng,
-        page,
-        pageSize: 8,
-      });
+      const p = await fetchPage(page);
       out.push(p);
       if (!p.hasMore) break;
     }
@@ -341,4 +347,20 @@ export async function snapshotSwiggyMenu(sid: string | undefined, restaurantId: 
   if (menu.items.length === 0) throw new FoodMcpError("MENU_EMPTY", "Nothing on this menu can be ordered right now.");
   await st.putKv(menuKey(restaurantId), menu, MENU_TTL);
   return menu;
+}
+
+/** The user's default saved Swiggy address id (used in the call only, never stored). */
+async function defaultAddressId(call: <T>(name: string, args: Record<string, unknown>) => Promise<T>): Promise<string> {
+  const data = await call<{
+    addresses?: { id: string }[];
+    pagination?: { total?: number };
+    resolution?: { defaultAddressId?: string };
+  }>("get_addresses", {});
+  const id = data.resolution?.defaultAddressId ?? data.addresses?.[0]?.id;
+  if (!id)
+    throw new FoodMcpError(
+      "NO_SWIGGY_ADDRESS",
+      "Swiggy needs a saved delivery address to show menus. Add one in the Swiggy app, then try again.",
+    );
+  return id;
 }
