@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, UserPlus, X } from "lucide-react";
+import { ChevronRight, RotateCcw, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +12,16 @@ import { SplitReview } from "@/components/session/SplitReview";
 import { SquadCart, UnlockBanner } from "@/components/session/SquadCart";
 import { SquadHeader } from "@/components/session/SquadHeader";
 import { Avatar, Button, Logo, Money, Spinner, cx } from "@/components/ui";
-import { api, saveIdentity, useSessionView, type Identity, type SessionView } from "@/lib/client";
+import {
+  api,
+  forgetSquad,
+  getIdentities,
+  isGone,
+  saveIdentity,
+  useSessionView,
+  type Identity,
+  type SessionView,
+} from "@/lib/client";
 import type { CartItem, Menu } from "@/lib/types";
 
 export default function Page() {
@@ -35,7 +44,10 @@ function SquadRoom() {
   const params = useSearchParams();
   const router = useRouter();
   const demo = params.get("demo") === "1";
-  const { view, error, act, clockOffset } = useSessionView(code);
+  // "Not you?" -> show the join screen. State, not just the URL, so auto-resume can't race it.
+  const [forceNew, setForceNew] = useState(params.get("new") === "1");
+  const { view, error, act, clockOffset, refresh, setView } = useSessionView(code);
+  const gone = isGone(error);
 
   const [meId, setMeId] = useState<string | null>(params.get("m"));
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -45,17 +57,41 @@ function SquadRoom() {
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const prev = useRef<SessionView | null>(null);
+  const [resumedAs, setResumedAs] = useState<string | null>(null);
 
   const me = view?.session.members.find((m) => m.id === meId) ?? null;
 
   const goAs = useCallback(
     (id: Identity) => {
       saveIdentity(code, id);
+      setForceNew(false);
       setMeId(id.memberId);
       router.replace(`/s/${code}?m=${id.memberId}${demo ? "&demo=1" : ""}`);
     },
     [code, demo, router],
   );
+
+  // Who this device was in this squad (still a member), most recent first.
+  const savedHere = useMemo(
+    () => (view ? getIdentities(code).filter((k) => view.session.members.some((m) => m.id === k.memberId)) : []),
+    [code, view],
+  );
+  const willResume = !!view && !me && !forceNew && savedHere.length > 0;
+
+  // Auto-rejoin: plain invite link, home page or a stale ?m= puts you back in your squad.
+  useEffect(() => {
+    if (!view || me) return;
+    if (meId) forgetSquad(code, meId); // the ?m= member isn't in this squad any more
+    if (willResume) {
+      setResumedAs(savedHere[0].name);
+      goAs(savedHere[0]);
+    }
+  }, [view, me, meId, willResume, savedHere, code, goAs]);
+
+  // A squad that expired or never existed: forget it on this device.
+  useEffect(() => {
+    if (gone) forgetSquad(code);
+  }, [gone, code]);
 
   const toast = useCallback((text: string, who?: string) => {
     const id = Date.now() + Math.random();
@@ -63,10 +99,19 @@ function SquadRoom() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
   }, []);
 
-  // Remember this identity on the device, so the plain share link offers "Continue as …".
+  // Remember this identity on the device (also powers "Your squads" on the home page).
+  const restaurantName = view?.restaurant.name;
+  const restaurantEmoji = view?.restaurant.emoji;
   useEffect(() => {
-    if (me) saveIdentity(code, { memberId: me.id, name: me.name });
-  }, [code, me?.id, me?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (me)
+      saveIdentity(code, {
+        memberId: me.id,
+        name: me.name,
+        isHost: me.isHost,
+        restaurantName,
+        emoji: restaurantEmoji,
+      });
+  }, [code, me?.id, me?.name, me?.isHost, restaurantName, restaurantEmoji]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Menu (via the adapter-backed API) once we know the restaurant.
   const restaurantId = view?.session.restaurantId;
@@ -130,18 +175,33 @@ function SquadRoom() {
     return m;
   }, [view, meId]);
 
+  if (gone)
+    return (
+      <main className="mx-auto max-w-md p-6 text-center">
+        <Logo className="text-lg" />
+        <p className="mt-12 text-5xl">⌛</p>
+        <p className="mt-3 text-xl font-extrabold">This squad has ended</p>
+        <p className="mt-1 text-sm text-muted">
+          Squads close after their order window and are cleared a while after the order is placed. {error?.message}
+        </p>
+        <Link href="/" className="mt-6 inline-block rounded-xl bg-brand-500 px-5 py-3 font-bold text-white">
+          Start a new squad
+        </Link>
+      </main>
+    );
   if (error && !view)
     return (
       <main className="mx-auto max-w-md p-6 text-center">
         <Logo className="text-lg" />
-        <p className="mt-10 text-lg font-extrabold">Squad not found</p>
-        <p className="mt-1 text-sm text-muted">{error}</p>
-        <Link href="/" className="mt-6 inline-block font-bold text-brand-600">
-          Start a new squad →
-        </Link>
+        <p className="mt-12 text-xl font-extrabold">Can&apos;t reach SquadOrder</p>
+        <p className="mt-1 text-sm text-muted">Check your connection. Your squad and cart are saved.</p>
+        <Button className="mt-6" onClick={refresh}>
+          <RotateCcw className="h-4 w-4" /> Try again
+        </Button>
       </main>
     );
   if (!view) return <Spinner label="Opening squad…" />;
+  if (willResume) return <Spinner label="Rejoining your squad…" />;
 
   if (!me) {
     return (
@@ -152,6 +212,7 @@ function SquadRoom() {
         onJoin={async (name) => {
           const res = await api<{ memberId: string; view: SessionView }>(`/api/sessions/${code}`, { action: "join", name });
           localStorage.setItem("squadorder:name", name.trim());
+          setView(res.view); // includes the new member, so the room renders straight away
           goAs({ memberId: res.memberId, name: res.view.session.members.find((m) => m.id === res.memberId)!.name });
         }}
       />
@@ -171,6 +232,30 @@ function SquadRoom() {
   return (
     <div className="min-h-screen">
       <SquadHeader view={view} clockOffset={clockOffset} onShare={() => setShareOpen(true)} />
+
+      {resumedAs && (
+        <div className="border-b border-emerald-100 bg-emerald-50">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 text-sm text-emerald-900">
+            <span className="flex-1">
+              👋 Welcome back, <b>{me.name}</b>. Your squad and cart are right where you left them.
+            </span>
+            <button
+              className="font-bold underline underline-offset-2"
+              onClick={() => {
+                setResumedAs(null);
+                setForceNew(true);
+                setMeId(null);
+                router.replace(`/s/${code}?new=1${demo ? "&demo=1" : ""}`);
+              }}
+            >
+              Not {me.name}?
+            </button>
+            <button onClick={() => setResumedAs(null)} aria-label="Dismiss" className="p-1">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {s.status === "open" && (
         <div className="mx-auto max-w-6xl px-4 pb-28 lg:pb-10">

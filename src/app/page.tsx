@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Card, Logo, RestaurantArt, cx } from "@/components/ui";
+import { YourSquads } from "@/components/YourSquads";
 import { api } from "@/lib/client";
 import { formatINR } from "@/lib/money";
 import type { Restaurant } from "@/lib/types";
@@ -44,6 +45,8 @@ export default function Home() {
           North Campus Hostels, Block C
         </span>
       </header>
+
+      <YourSquads />
 
       {/* Hero */}
       <section className="relative overflow-hidden rounded-3xl bg-ink px-6 py-8 text-white sm:px-10 sm:py-10">

@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "split:demo": "MOCK_LATENCY_MS=0 tsx scripts/split-demo.ts"
+    "split:demo": "MOCK_LATENCY_MS=0 SQUADORDER_DB_PATH=:memory: tsx scripts/split-demo.ts"
   },
   "dependencies": {
     "lucide-react": "^1.90.0",

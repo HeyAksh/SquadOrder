@@ -28,13 +28,15 @@
  *
  * Mock-only behaviour (clearly not part of the real contract):
  *  - Amounts in the JSON are rupees; they are converted to integer paise here.
- *  - Orders are held in memory and advance through statuses on a compressed
+ *  - Placed orders are kept in the `mock_orders` SQLite table (standing in for
+ *    Swiggy's own order records) and advance through statuses on a compressed
  *    timeline (about 2 minutes end-to-end) so the demo video shows tracking.
  *  - A small artificial latency (MOCK_LATENCY_MS, default 150 ms) imitates a
  *    network round-trip so loading states are realistic.
  * ============================================================================
  */
 import raw from "@/data/mock-restaurants.json";
+import { db } from "./db";
 import { computeBill } from "./split";
 import type { Menu, MenuItem, Order, OrderLine, OrderStatus, Restaurant } from "./types";
 
@@ -165,9 +167,23 @@ export interface OrderCart {
   couponCode?: string | null;
 }
 
-/** In-memory order book, kept on globalThis so Next.js dev reloads don't wipe it. */
-const g = globalThis as unknown as { __mockOrders?: Map<string, Order> };
-const ORDERS: Map<string, Order> = (g.__mockOrders ??= new Map());
+/** Mock order book, persisted so tracking survives a server restart. */
+const ORDER_RETENTION_MS = 3 * 24 * 60 * 60_000;
+function saveOrder(order: Order) {
+  const conn = db();
+  conn.prepare("DELETE FROM mock_orders WHERE created_at < ?").run(Date.now() - ORDER_RETENTION_MS);
+  conn.prepare("INSERT INTO mock_orders (order_id, data, created_at) VALUES (?, ?, ?)").run(
+    order.orderId,
+    JSON.stringify(order),
+    order.placedAt,
+  );
+}
+function loadOrder(orderId: string): Order | null {
+  const row = db().prepare("SELECT data FROM mock_orders WHERE order_id = ?").get(orderId) as
+    | { data: string }
+    | undefined;
+  return row ? (JSON.parse(row.data) as Order) : null;
+}
 
 /** Seconds after placing at which each status is reached (compressed for demo). */
 const TIMELINE: { status: OrderStatus; afterSec: number }[] = [
@@ -223,8 +239,8 @@ export async function place_order(
     statusHistory: [{ status: "PLACED", at: now }],
     etaMinutes: restaurant.deliveryTimeMins,
   };
-  ORDERS.set(orderId, order);
-  return structuredClone(order);
+  saveOrder(order);
+  return order;
 }
 
 // ---------------------------------------------------------------------------
@@ -233,7 +249,7 @@ export async function place_order(
 
 export async function track_order(orderId: string): Promise<Order> {
   await latency();
-  const order = ORDERS.get(orderId);
+  const order = loadOrder(orderId);
   if (!order) throw new FoodMcpError("ORDER_NOT_FOUND", `No order ${orderId}`);
 
   const elapsedSec = (Date.now() - order.placedAt) / 1000;
@@ -252,5 +268,5 @@ export async function track_order(orderId: string): Promise<Order> {
   if (order.status === "OUT_FOR_DELIVERY" || order.status === "DELIVERED") {
     order.deliveryPartner ??= PARTNERS[order.orderId.charCodeAt(order.orderId.length - 1) % PARTNERS.length];
   }
-  return structuredClone(order);
+  return order; // status is derived from placedAt, so nothing needs saving
 }

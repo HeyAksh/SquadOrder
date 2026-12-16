@@ -125,6 +125,9 @@ export interface Session {
   /** memberId -> has paid the host back. UI-level ledger only. */
   paid: Record<string, boolean>;
   orderId: string | null;
+  orderedAt: number | null;
+  /** After this the session is deleted (see retention rules in lib/store.ts). */
+  expiresAt: number;
 }
 
 // ---------------------------------------------------------------------------
