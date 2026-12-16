@@ -1,5 +1,6 @@
 # One-click deploy on Render (render.com -> New -> Blueprint -> pick this repo).
-# Must be a single long-running instance: squads live in server memory.
+# Must be a single long-running instance: squads live in a local SQLite file.
+# Free plan: the disk is wiped when the instance sleeps or redeploys.
 services:
   - type: web
     name: squadorder
@@ -11,3 +12,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+    # To keep squads across sleeps/redeploys (paid plans only), uncomment:
+    # disk:
+    #   name: squad-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    # and add under envVars:
+    #   - key: SQUADORDER_DB_PATH
+    #     value: /var/data/squadorder.db

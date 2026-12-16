@@ -4,6 +4,7 @@ import { ChevronRight, RotateCcw, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BookingCelebration } from "@/components/session/BookingCelebration";
 import { JoinScreen } from "@/components/session/JoinScreen";
 import { MenuPanel } from "@/components/session/MenuPanel";
 import { OrderPanel } from "@/components/session/OrderPanel";
@@ -58,6 +59,7 @@ function SquadRoom() {
   const [busy, setBusy] = useState<string | null>(null);
   const prev = useRef<SessionView | null>(null);
   const [resumedAs, setResumedAs] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
 
   const me = view?.session.members.find((m) => m.id === meId) ?? null;
 
@@ -141,7 +143,8 @@ function SquadRoom() {
       setTimeout(() => setFreshIds(new Set()), 2000);
     }
     if (p.session.status === "open" && view.session.status === "locked") toast("🔒 Cart locked. Time to split the bill.");
-    if (p.session.status !== "ordered" && view.session.status === "ordered") toast("🚀 Squad order placed!");
+    // The payoff moment: everyone in the squad sees the booking animation when the order lands.
+    if (p.session.status !== "ordered" && view.session.status === "ordered") setCelebrate(true);
   }, [view, me, toast]);
 
   const run = useCallback(
@@ -334,6 +337,15 @@ function SquadRoom() {
 
       {s.status === "locked" && <SplitReview view={view} meId={me.id} act={(b) => act(b)} />}
       {s.status === "ordered" && <OrderPanel view={view} meId={me.id} act={(b) => act(b)} />}
+
+      {celebrate && view.order && (
+        <BookingCelebration
+          view={view}
+          meId={me.id}
+          menuItems={menu?.items ?? []}
+          onDone={() => setCelebrate(false)}
+        />
+      )}
 
       {shareOpen && (
         <ShareSheet

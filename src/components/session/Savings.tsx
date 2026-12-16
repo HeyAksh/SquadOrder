@@ -3,6 +3,7 @@
 import { PiggyBank } from "lucide-react";
 import { Money, cx } from "@/components/ui";
 import { formatINR } from "@/lib/money";
+import { useCountUp } from "@/lib/useCountUp";
 import type { SplitResult } from "@/lib/types";
 
 /** The business-impact moment: what the squad saved vs ordering separately. */
@@ -11,6 +12,8 @@ export function SavingsHero({ split, meId, compact }: { split: SplitResult; meId
   const sv = split.savings;
   const separate = split.bill.total + sv.total;
   const me = split.shares.find((s) => s.memberId === meId);
+  // Counts up from ₹0 when the banner first appears (the cart-lock moment).
+  const shownTotal = useCountUp(sv.total, { duration: 1400, delay: 200, enabled: !compact });
 
   if (n < 2) {
     return (
@@ -39,7 +42,7 @@ export function SavingsHero({ split, meId, compact }: { split: SplitResult; meId
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold uppercase tracking-wide text-emerald-100">Your squad saved</p>
           <p className={cx("font-extrabold leading-none tracking-tight", compact ? "text-4xl" : "text-5xl sm:text-6xl")}>
-            {formatINR(sv.total)}
+            {formatINR(shownTotal)}
           </p>
           <p className="mt-1 text-sm text-emerald-100">
             vs {n} people ordering separately

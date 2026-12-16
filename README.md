@@ -23,13 +23,13 @@ Other commands:
 | `npm run split:demo` | Prints a worked example of all three split methods |
 | `npm run build && npm start` | Production build (smoother for recording) |
 
-State lives in server memory, so restarting the server clears all squads.
+Squads and mock orders are saved in SQLite at `.data/squadorder.db` (Node's built-in `node:sqlite`, so there's nothing native to compile). They survive page refreshes and server restarts. Unordered squads are deleted 2 hours after their window closes, and ordered ones 24 hours after the order. Set `SQUADORDER_DB_PATH` to put the file somewhere else; delete `.data/` to start fresh.
 
 ## Deploy
 
-Use a host that runs **one long-running Node server**. Squads are held in memory, so serverless hosts such as Vercel's default setup will lose them between requests.
+Use a host that runs **one long-running Node server** with a writable disk, since squads live in a local SQLite file. Serverless hosts such as Vercel's default setup won't work.
 
-**Render (free):** on render.com choose New → Blueprint, pick this repo, and apply. `render.yaml` sets the build/start commands and Node 22. Free instances sleep after ~15 min idle: the first visit takes about a minute to wake, and waking clears all squads. Open the site a minute before you present.
+**Render (free):** on render.com choose New → Blueprint, pick this repo, and apply. `render.yaml` sets the build/start commands and Node 22. Free instances sleep after ~15 min idle: the first visit takes about a minute to wake. **The free plan's disk is wiped when the instance sleeps or redeploys**, so squads survive refreshes but not a sleep. To keep them across sleeps, add a paid persistent disk mounted at `/var/data` and set `SQUADORDER_DB_PATH=/var/data/squadorder.db` (commented out in `render.yaml`). Open the site a minute before you present.
 
 ## User journey
 
