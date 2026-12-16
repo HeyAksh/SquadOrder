@@ -32,7 +32,7 @@ export function SquadHeader({
         <Link href="/" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-black/5" aria-label="Home">
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <RestaurantArt emoji={r.emoji} color={r.accentColor} size={40} className="rounded-xl" />
+        <RestaurantArt emoji={r.emoji} color={r.accentColor} imageUrl={r.imageUrl} size={40} className="rounded-xl" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-extrabold leading-tight">{r.name}</h1>
           <p className="flex items-center gap-2 text-xs text-muted">

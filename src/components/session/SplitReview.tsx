@@ -152,7 +152,7 @@ export function SplitReview({ view, meId, act }: { view: SessionView; meId: stri
           {split.bill.discount > 0 && (
             <Line label={<span className="flex items-center gap-1"><Tag className="h-3.5 w-3.5" /> {split.bill.couponApplied?.code}</span>} p={-split.bill.discount} green />
           )}
-          <Line label="Delivery fee (charged once)" p={split.bill.deliveryFee} />
+          <Line label={`Delivery fee (charged once${r.feesEstimated ? ", estimated" : ""})`} p={split.bill.deliveryFee} />
           <Line label="Platform fee (charged once)" p={split.bill.platformFee} />
           {split.bill.smallCartFee > 0 && <Line label="Small-cart fee" p={split.bill.smallCartFee} />}
           <Line label={`GST (${r.fees.gstPercent}% on food)`} p={split.bill.taxes} />

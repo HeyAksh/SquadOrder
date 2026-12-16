@@ -39,6 +39,11 @@ function open(): DatabaseSync {
       updated_at  INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS sessions_expires ON sessions (expires_at);
+    CREATE TABLE IF NOT EXISTS kv (
+      key         TEXT PRIMARY KEY,
+      data        TEXT NOT NULL,
+      expires_at  INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS mock_orders (
       order_id    TEXT PRIMARY KEY,
       data        TEXT NOT NULL,

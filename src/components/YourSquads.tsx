@@ -64,7 +64,7 @@ export function YourSquads() {
           return (
             <Link key={s.id} href={`/s/${s.id}?m=${saved.memberId}`} className="group min-w-0">
               <Card className="flex items-center gap-3 p-3 transition group-hover:shadow-md">
-                <RestaurantArt emoji={view.restaurant.emoji} color={view.restaurant.accentColor} size={48} />
+                <RestaurantArt emoji={view.restaurant.emoji} color={view.restaurant.accentColor} imageUrl={view.restaurant.imageUrl} size={48} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-extrabold">{view.restaurant.name}</p>
                   <p className="truncate text-xs text-muted">

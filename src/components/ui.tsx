@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { formatINR } from "@/lib/money";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -152,17 +152,40 @@ export function Spinner({ label }: { label?: string }) {
 }
 
 /** Square restaurant "photo": emoji on a tinted gradient (no external images). */
-export function RestaurantArt({ emoji, color, size = 64, className }: { emoji: string; color: string; size?: number; className?: string }) {
+export function RestaurantArt({
+  emoji,
+  color,
+  imageUrl,
+  size = 64,
+  className,
+}: {
+  emoji: string;
+  color: string;
+  imageUrl?: string | null;
+  size?: number;
+  className?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  const style = {
+    width: size,
+    height: size,
+    fontSize: size * 0.5,
+    background: `radial-gradient(circle at 30% 25%, ${color}33, ${color}14 60%, ${color}26)`,
+  };
+  if (imageUrl && !broken)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- remote Swiggy CDN images, any size
+      <img
+        src={imageUrl}
+        alt=""
+        loading="lazy"
+        onError={() => setBroken(true)}
+        className={cx("shrink-0 rounded-2xl object-cover", className)}
+        style={style}
+      />
+    );
   return (
-    <span
-      className={cx("grid shrink-0 place-items-center rounded-2xl", className)}
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.5,
-        background: `radial-gradient(circle at 30% 25%, ${color}33, ${color}14 60%, ${color}26)`,
-      }}
-    >
+    <span className={cx("grid shrink-0 place-items-center rounded-2xl", className)} style={style}>
       {emoji}
     </span>
   );

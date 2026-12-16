@@ -11,6 +11,7 @@
     "split:demo": "MOCK_LATENCY_MS=0 SQUADORDER_DB_PATH=:memory: tsx scripts/split-demo.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@netlify/blobs": "^11.1.13",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.90.0",

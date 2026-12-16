@@ -46,6 +46,11 @@ export function OrderPanel({ view, meId, act }: { view: SessionView; meId: strin
               <p className="mt-1 text-sm text-white/70">
                 1 order · {split.participantCount} people · {itemCount} items · {r.name}
               </p>
+              {r.source === "swiggy" && (
+                <p className="mt-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                  Simulated order: real Swiggy menu, nothing was sent to Swiggy
+                </p>
+              )}
             </div>
             {order.status !== "DELIVERED" && (
               <div className="shrink-0 rounded-2xl bg-white/10 px-3 py-2 text-center">

@@ -42,7 +42,13 @@ export interface Restaurant {
   id: string;
   name: string;
   cuisines: string[];
-  category: "fast-food" | "thali" | "chinese" | "bakery-cafe" | "biryani" | "late-night";
+  category: "fast-food" | "thali" | "chinese" | "bakery-cafe" | "biryani" | "late-night" | "other";
+  /** "mock" = the bundled demo campus; "swiggy" = live data from the Swiggy Food MCP. */
+  source?: "mock" | "swiggy";
+  /** Swiggy photo, when there is one. */
+  imageUrl?: string;
+  /** Fees aren't in Swiggy's menu data, so live restaurants use an estimate. */
+  feesEstimated?: boolean;
   rating: number;
   ratingCount: string;
   deliveryTimeMins: number;
@@ -65,8 +71,10 @@ export interface MenuItem {
   isVeg: boolean;
   category: string;
   bestseller?: boolean;
-  /** Stand-in for a dish photo URL (keeps the demo offline-safe). */
+  /** Stand-in for a dish photo (keeps the demo offline-safe). */
   emoji: string;
+  /** Swiggy dish photo, for live restaurants. */
+  imageUrl?: string;
 }
 
 export interface Menu {

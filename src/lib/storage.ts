@@ -30,6 +30,10 @@ export interface Storage {
   sweep(now: number): Promise<void>;
   getOrder(orderId: string): Promise<Order | null>;
   putOrder(order: Order): Promise<void>;
+  /** Small expiring key/value records (Swiggy logins, menu snapshots, search cache). */
+  getKv<T>(key: string): Promise<T | null>;
+  putKv(key: string, value: unknown, ttlMs: number): Promise<void>;
+  deleteKv(key: string): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +85,27 @@ async function sqliteStorage(): Promise<Storage> {
         .prepare("INSERT OR REPLACE INTO mock_orders (order_id, data, created_at) VALUES (?, ?, ?)")
         .run(order.orderId, JSON.stringify(order), order.placedAt);
     },
+    async getKv<T>(key: string) {
+      const row = db().prepare("SELECT data, expires_at FROM kv WHERE key = ?").get(key) as
+        | { data: string; expires_at: number }
+        | undefined;
+      if (!row) return null;
+      if (row.expires_at < Date.now()) {
+        db().prepare("DELETE FROM kv WHERE key = ?").run(key);
+        return null;
+      }
+      return JSON.parse(row.data) as T;
+    },
+    async putKv(key, value, ttlMs) {
+      const conn = db();
+      conn.prepare("DELETE FROM kv WHERE expires_at < ?").run(Date.now());
+      conn
+        .prepare("INSERT OR REPLACE INTO kv (key, data, expires_at) VALUES (?, ?, ?)")
+        .run(key, JSON.stringify(value), Date.now() + ttlMs);
+    },
+    async deleteKv(key) {
+      db().prepare("DELETE FROM kv WHERE key = ?").run(key);
+    },
   };
 }
 
@@ -94,6 +119,7 @@ async function blobsStorage(): Promise<Storage> {
   // after a write always sees it.
   const sessions = getStore({ name: "squad-sessions", consistency: "strong" });
   const orders = getStore({ name: "squad-mock-orders", consistency: "strong" });
+  const kv = getStore({ name: "squad-kv", consistency: "strong" });
 
   return {
     async getSession(id) {
@@ -130,6 +156,21 @@ async function blobsStorage(): Promise<Storage> {
     },
     async putOrder(order) {
       await orders.setJSON(order.orderId, order, { metadata: { placedAt: order.placedAt } });
+    },
+    async getKv<T>(key: string) {
+      const r = await kv.getWithMetadata(key, { type: "json" });
+      if (!r || r.data == null) return null;
+      if (Number(r.metadata?.expiresAt ?? Infinity) < Date.now()) {
+        await kv.delete(key);
+        return null;
+      }
+      return r.data as T;
+    },
+    async putKv(key, value, ttlMs) {
+      await kv.setJSON(key, value, { metadata: { expiresAt: Date.now() + ttlMs } });
+    },
+    async deleteKv(key) {
+      await kv.delete(key);
     },
   };
 }

@@ -41,7 +41,7 @@ You can force a backend with `SQUADORDER_STORAGE=blobs` or `sqlite` at build tim
 4. **Join** (`/s/CODE`): member enters a name only. If this device has been in the squad before, it offers "Continue as …".
 5. **Live cart**: everyone sees the same cart, updated every 2.5 s (paused while the tab is hidden; a "Reconnecting…" note shows if the connection drops), with "Priya added Cold Coffee" toasts, per-person sections, a coupon-unlock progress bar and a running saving.
 6. **Lock & split**: the timer ends or the host locks the cart. Everyone sees the savings banner, per-person breakdowns, and the Equal / Proportional / Custom switch (host only). Under Custom the host pins amounts and the rest auto-adjusts. The host can remove anyone who joined but added nothing.
-7. **One order**: the host taps *Pay & place order*, pays the restaurant on a demo payment screen (clearly marked; the restaurants are mock, so no real money moves), and the order goes through `foodMcpAdapter.place_order`. Tracking goes Placed → Confirmed → Cooking → On the way → Delivered in about 2 minutes.
+7. **One order**: the host taps *Pay & place order*, pays the restaurant on a demo payment screen (clearly marked; no real money moves), and the order goes through `foodMcpAdapter.place_order`. Tracking goes Placed → Confirmed → Cooking → On the way → Delivered in about 2 minutes.
 8. **Pay the host back (real UPI)**: if the host added a UPI ID (on the setup page or later), every member sees a UPI QR for their exact share, plus an *Open UPI app* button on phones. It's a standard `upi://pay` link, so GPay, PhonePe, Paytm and BHIM all read it and the money goes straight from their bank to the host's. Members tap *I've paid*, the host gets a toast and taps *Confirm* in the ledger. The home page's "Your squads" list shows what each person still owes.
 
 ### Recording tips
@@ -56,6 +56,8 @@ src/
   data/mock-restaurants.json   mock Swiggy data, read ONLY by the adapter
   lib/
     foodMcpAdapter.ts          the only gateway to restaurant data (see header comment)
+    swiggy/                    Swiggy Food MCP: OAuth (auth.ts), read-only MCP client
+                               (client.ts), response mapping (normalize.ts, tested)
     split.ts                   pure bill + split maths (tested in split.test.ts)
     store.ts                   squad sessions and business rules
     storage.ts                 persistence: SQLite locally, Netlify Blobs on Netlify
@@ -73,9 +75,20 @@ src/
   components/session/          screens for the squad room
 ```
 
-### Swapping in the real Swiggy Food MCP
+## Live restaurants via the Swiggy Food MCP
 
-Only `src/lib/foodMcpAdapter.ts` needs to change. Replace the bodies of `search_restaurants`, `get_menu`, `place_order` and `track_order` with MCP client calls, then map the responses onto `lib/types.ts`. Nothing else imports the mock data.
+The home page can show **real restaurants that deliver to a location**, from Swiggy's Builders Club MCP server (`https://mcp.swiggy.com/food`):
+
+1. The host picks a location: **Use my current location** (browser GPS) or types any place in India ("HSR Layout, Bengaluru"), so a squad can order to somewhere other than where the host is. Typed places are looked up with OpenStreetMap Nominatim through `/api/geocode`.
+2. The host taps **Connect Swiggy** and signs in with their Swiggy phone number + OTP (OAuth 2.1 with PKCE). Only the host signs in: tokens stay on the server, and the browser holds only an httpOnly session cookie.
+3. SquadOrder calls `search_restaurants` (cuisine chips, or a free-text search) and shows rating, distance, ETA, cost for two, the live offer and open/closed.
+4. Starting a squad calls `get_restaurant_menu` once with the host's login and saves a **menu snapshot**, so roommates browse the real menu with just a name.
+
+**Ordering stays simulated.** The MCP client in `lib/swiggy/client.ts` only lets through `search_restaurants`, `get_restaurant_menu` and `search_menu`. Cart, checkout, order and tracking tools are never called, so no order ever reaches Swiggy and no money moves. Fees aren't part of Swiggy's menu data, so delivery/platform fees are estimated from distance and labelled "estimated".
+
+**Where sign-in works.** Swiggy only redirects back to addresses it has allowlisted. `http://localhost` is allowed, so with `npm run dev` the real login works on your laptop. The hosted site (`squadorder.netlify.app`) needs Swiggy to approve its callback URL first: apply at mcp.swiggy.com/builders/access (or email builders@swiggy.in) for `https://squadorder.netlify.app/api/swiggy/callback`. Until then, the site explains that and the demo restaurants keep working.
+
+`SWIGGY_MCP_BASE` points the integration at another server (e.g. `https://mcp-staging.swiggy.com`, or a local fake for tests).
 
 ## Split rules (summary)
 

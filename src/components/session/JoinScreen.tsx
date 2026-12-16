@@ -45,7 +45,7 @@ export function JoinScreen({
 
       <Card className="mt-6 overflow-hidden">
         <div className="flex items-center gap-4 p-5" style={{ background: `${r.accentColor}12` }}>
-          <RestaurantArt emoji={r.emoji} color={r.accentColor} size={64} className="bg-white" />
+          <RestaurantArt emoji={r.emoji} color={r.accentColor} imageUrl={r.imageUrl} size={64} className="bg-white" />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-muted">
               <b className="text-ink">{host.name}</b> invited you to a squad order

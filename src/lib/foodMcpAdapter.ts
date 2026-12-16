@@ -4,39 +4,48 @@
  * ============================================================================
  *
  * SquadOrder is a group-ordering layer that sits on top of Swiggy. Restaurant
- * discovery, menus, order placement and tracking all belong to Swiggy and are
- * exposed through Swiggy's Food MCP server (mcp.swiggy.com/food).
+ * discovery and menus come from Swiggy's Food MCP server (mcp.swiggy.com/food)
+ * when the host signs in to Swiggy; a bundled demo campus (mock JSON) is the
+ * fallback when they don't. Order placement and tracking are SIMULATED for
+ * every restaurant, by design: SquadOrder demonstrates the group flow and
+ * never sends an order to Swiggy.
  *
- * For this prototype the four functions below run against local mock data
- * (src/data/mock-restaurants.json). Each one mirrors the shape of a Swiggy
- * Food MCP tool:
+ *   SquadOrder function                     Swiggy Food MCP tool         Here
+ *   --------------------------------------  ---------------------------  ---------------
+ *   searchNearby(sid, lat, lng, query)  ->  search_restaurants           LIVE (read-only)
+ *   snapshotSwiggyMenu(sid, id, lat, lng)-> get_restaurant_menu          LIVE (read-only)
+ *   get_menu(restaurantId)              ->  (menu snapshot / mock)       snapshot or mock
+ *   search_restaurants(query)           ->  search_restaurants           mock campus
+ *   place_order(cart, restaurantId, ..) ->  update_food_cart +           SIMULATED
+ *                                           place_food_order
+ *   track_order(orderId)                ->  track_food_order             SIMULATED
  *
- *   Mock function here                              Swiggy Food MCP tool
- *   ----------------------------------------------  -----------------------------
- *   search_restaurants(query, location)          -> restaurant discovery / search
- *   get_menu(restaurantId)                        -> restaurant menu (+ fees, offers)
- *   place_order(cart, restaurantId, address)      -> place order (one per squad)
- *   track_order(orderId)                          -> order status / tracking
+ * Live restaurants get ids "swg_<swiggy id>". When the host opens one, its
+ * menu is fetched once with the host's Swiggy login and saved as a snapshot,
+ * so roommates (who never sign in to Swiggy) read the same menu.
+ * lib/swiggy/client.ts only allows read tools, so nothing here can place or
+ * change a real Swiggy order.
  *
- * Exact tool names and argument schemas should be confirmed against the
- * Builders Club documentation once API access is granted.
- *
- * Swapping in the real thing: replace the bodies of these four functions with
- * calls through an MCP client (e.g. `client.callTool({ name, arguments })`) and
- * map the response onto the types in lib/types.ts. Nothing else in the app
- * imports the mock JSON, so this is a one-file change.
- *
- * Mock-only behaviour (clearly not part of the real contract):
- *  - Amounts in the JSON are rupees; they are converted to integer paise here.
- *  - Placed orders are kept in the `mock_orders` SQLite table (standing in for
- *    Swiggy's own order records) and advance through statuses on a compressed
- *    timeline (about 2 minutes end-to-end) so the demo video shows tracking.
- *  - A small artificial latency (MOCK_LATENCY_MS, default 150 ms) imitates a
- *    network round-trip so loading states are realistic.
+ * Mock/simulated behaviour (clearly not part of the real contract):
+ *  - Mock amounts are rupees in the JSON, converted to integer paise here.
+ *  - Placed orders are stored by lib/storage (standing in for Swiggy's order
+ *    records) and advance through statuses on a compressed ~2 minute timeline.
+ *  - MOCK_LATENCY_MS (default 150 ms) imitates a round-trip for mock calls.
  * ============================================================================
  */
 import raw from "@/data/mock-restaurants.json";
 import { storage } from "./storage";
+import { withSwiggy } from "./swiggy/client";
+import {
+  isSwiggyId,
+  fromSwiggyId,
+  normalizeMenu,
+  normalizeSearch,
+  rankNearby,
+  type NearbyRestaurant,
+  type RawMenuPage,
+  type RawSearchRestaurant,
+} from "./swiggy/normalize";
 import { computeBill } from "./split";
 import type { Menu, MenuItem, Order, OrderLine, OrderStatus, Restaurant } from "./types";
 
@@ -148,6 +157,11 @@ export async function search_restaurants(
 // ---------------------------------------------------------------------------
 
 export async function get_menu(restaurantId: string): Promise<Menu> {
+  if (isSwiggyId(restaurantId)) {
+    const menu = await (await storage()).getKv<Menu>(menuKey(restaurantId));
+    if (!menu) throw new FoodMcpError("RESTAURANT_NOT_FOUND", "This Swiggy menu is no longer available. Start a new squad.");
+    return menu;
+  }
   await latency();
   const restaurant = RESTAURANTS.find((r) => r.id === restaurantId);
   const items = MENUS.get(restaurantId);
@@ -253,4 +267,78 @@ export async function track_order(orderId: string): Promise<Order> {
     order.deliveryPartner ??= PARTNERS[order.orderId.charCodeAt(order.orderId.length - 1) % PARTNERS.length];
   }
   return order; // status is derived from placedAt, so nothing needs saving
+}
+
+// ---------------------------------------------------------------------------
+// LIVE Swiggy Food MCP (read-only): nearby restaurants + menu snapshots
+// ---------------------------------------------------------------------------
+
+const menuKey = (id: string) => `swiggy:menu:${id}`;
+const nearbyKey = (id: string) => `swiggy:rest:${id}`;
+const MENU_TTL = 3 * 24 * 60 * 60_000; // longer than an ordered squad is kept
+const SEARCH_TTL = 10 * 60_000;
+
+/**
+ * Restaurants delivering to (lat, lng) for one or more queries (Swiggy's
+ * search needs a query, e.g. "biryani"). One MCP session for all queries.
+ */
+export async function searchNearby(
+  sid: string | undefined,
+  lat: number,
+  lng: number,
+  queries: string[],
+): Promise<NearbyRestaurant[]> {
+  const st = await storage();
+  const at = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+  const lists: NearbyRestaurant[][] = [];
+  const missing: string[] = [];
+  for (const q of queries) {
+    const hit = await st.getKv<NearbyRestaurant[]>(`swiggy:search:${at}:${q.toLowerCase()}`);
+    if (hit) lists.push(hit);
+    else missing.push(q);
+  }
+  if (missing.length) {
+    await withSwiggy(sid, async (call) => {
+      for (const query of missing) {
+        // Sequential on purpose: Swiggy asks callers not to burst parallel calls.
+        const data = await call<{ restaurants?: RawSearchRestaurant[] }>("search_restaurants", {
+          latitude: lat,
+          longitude: lng,
+          query,
+        });
+        const list = normalizeSearch(data.restaurants ?? []);
+        lists.push(list);
+        await st.putKv(`swiggy:search:${at}:${query.toLowerCase()}`, list, SEARCH_TTL);
+      }
+    });
+  }
+  const ranked = rankNearby(lists);
+  for (const r of ranked.slice(0, 40)) await st.putKv(nearbyKey(r.id), r, MENU_TTL);
+  return ranked;
+}
+
+/** Fetch a live menu once (host's login) and save it for the whole squad. */
+export async function snapshotSwiggyMenu(sid: string | undefined, restaurantId: string, lat: number, lng: number): Promise<Menu> {
+  if (!isSwiggyId(restaurantId)) throw new FoodMcpError("RESTAURANT_NOT_FOUND", "Not a Swiggy restaurant");
+  const st = await storage();
+  const pages = await withSwiggy(sid, async (call) => {
+    const out: RawMenuPage[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const p = await call<RawMenuPage>("get_restaurant_menu", {
+        restaurantId: fromSwiggyId(restaurantId),
+        latitude: lat,
+        longitude: lng,
+        page,
+        pageSize: 8,
+      });
+      out.push(p);
+      if (!p.hasMore) break;
+    }
+    return out;
+  });
+  if (!pages[0]?.restaurant) throw new FoodMcpError("RESTAURANT_NOT_FOUND", "Swiggy didn't return this menu.");
+  const menu = normalizeMenu(pages, await st.getKv<NearbyRestaurant>(nearbyKey(restaurantId)));
+  if (menu.items.length === 0) throw new FoodMcpError("MENU_EMPTY", "Nothing on this menu can be ordered right now.");
+  await st.putKv(menuKey(restaurantId), menu, MENU_TTL);
+  return menu;
 }

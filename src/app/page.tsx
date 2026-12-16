@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Card, Logo, RestaurantArt, cx } from "@/components/ui";
 import { YourSquads } from "@/components/YourSquads";
+import { NearbySwiggy, loadLocation, saveLocation, type PickedLocation } from "@/components/NearbySwiggy";
 import { api } from "@/lib/client";
 import { formatINR } from "@/lib/money";
 import type { Restaurant } from "@/lib/types";
@@ -26,6 +27,9 @@ export default function Home() {
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]["id"]>("all");
   const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null);
   const [code, setCode] = useState("");
+  const [loc, setLoc] = useState<PickedLocation | null>(null);
+
+  useEffect(() => setLoc(loadLocation()), []);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -42,7 +46,7 @@ export default function Home() {
         <Logo className="text-xl" />
         <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold shadow-sm">
           <MapPin className="h-3.5 w-3.5 text-brand-500" />
-          North Campus Hostels, Block C
+          <span className="max-w-[45vw] truncate">{loc?.label ?? "Set your location below"}</span>
         </span>
       </header>
 
@@ -104,9 +108,18 @@ export default function Home() {
         ))}
       </section>
 
-      {/* Search */}
-      <section className="mt-8">
-        <h2 className="text-xl font-extrabold">Where&apos;s the squad ordering from?</h2>
+      <NearbySwiggy
+        loc={loc}
+        onLoc={(l) => {
+          saveLocation(l);
+          setLoc(l);
+        }}
+      />
+
+      {/* Demo restaurants: always available, no sign-in */}
+      <section className="mt-10">
+        <h2 className="text-xl font-extrabold">Or try the demo restaurants</h2>
+        <p className="text-sm text-muted">Sample menus that work without signing in to Swiggy.</p>
         <div className="mt-3 flex h-12 items-center gap-2 rounded-2xl border border-black/[0.06] bg-white px-4 shadow-sm focus-within:border-brand-500">
           <Search className="h-5 w-5 text-muted" />
           <input
@@ -144,7 +157,8 @@ export default function Home() {
       </section>
 
       <footer className="mt-12 text-center text-xs text-muted">
-        Restaurant data via Swiggy Food MCP adapter (mock data for this prototype)
+        Live restaurants &amp; menus via the Swiggy Food MCP (read-only). Ordering, tracking and payments are simulated:
+        no order is ever sent to Swiggy.
       </footer>
     </main>
   );

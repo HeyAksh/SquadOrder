@@ -3,10 +3,12 @@
 import { ArrowLeft, Check, Clock, MapPin, QrCode, Star } from "lucide-react";
 import { SPLIT_OPTIONS } from "@/components/splitOptions";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { Button, Card, Logo, RestaurantArt, Spinner, cx } from "@/components/ui";
-import { api, saveIdentity } from "@/lib/client";
+import { ApiError, api, saveIdentity } from "@/lib/client";
+import { isSwiggyId } from "@/lib/swiggy/normalize";
+import { loadLocation } from "@/components/NearbySwiggy";
 import { formatINR } from "@/lib/money";
 import type { Menu, SplitMethod } from "@/lib/types";
 import { isValidUpiId } from "@/lib/upi";
@@ -15,8 +17,19 @@ import { UPI_STORAGE_KEY } from "@/components/session/Payments";
 const WINDOWS = [10, 15, 20, 30, 45];
 
 
-export default function NewSquad() {
+export default function NewSquadPage() {
+  return (
+    <Suspense fallback={<Spinner label="Loading restaurant…" />}>
+      <NewSquad />
+    </Suspense>
+  );
+}
+
+function NewSquad() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
+  const search = useSearchParams();
+  const live = isSwiggyId(restaurantId);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const router = useRouter();
   const [menu, setMenu] = useState<Menu | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +41,29 @@ export default function NewSquad() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<Menu>(`/api/restaurants/${restaurantId}/menu`).then(setMenu).catch((e) => setError(e.message));
+    if (live) {
+      // Fetch the live menu once with the host's Swiggy login and save a snapshot
+      // that roommates read without signing in.
+      const saved = loadLocation();
+      const lat = search.get("lat") ?? (saved ? String(saved.lat) : null);
+      const lng = search.get("lng") ?? (saved ? String(saved.lng) : null);
+      const place = search.get("place") ?? saved?.label;
+      if (place && place !== "Your current location") setAddress(place);
+      else setAddress("");
+      if (!lat || !lng) setError("Pick a location on the home page first.");
+      else
+        api<Menu>(`/api/swiggy/menu/${restaurantId}?${new URLSearchParams({ lat, lng })}`, {})
+          .then(setMenu)
+          .catch((e) => {
+            if (e instanceof ApiError && e.status === 401) setNeedsLogin(true);
+            setError(e.message);
+          });
+    } else {
+      api<Menu>(`/api/restaurants/${restaurantId}/menu`).then(setMenu).catch((e) => setError(e.message));
+    }
     setName(localStorage.getItem("squadorder:name") ?? "");
     setUpi(localStorage.getItem(UPI_STORAGE_KEY) ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per restaurant
   }, [restaurantId]);
 
   async function start() {
@@ -59,7 +92,25 @@ export default function NewSquad() {
     }
   }
 
-  if (!menu) return error ? <p className="p-10 text-center">{error}</p> : <Spinner label="Loading restaurant…" />;
+  if (!menu)
+    return error ? (
+      <div className="mx-auto max-w-md p-10 text-center">
+        <p>{error}</p>
+        {needsLogin && (
+          <a
+            href={`/api/swiggy/login?returnTo=${encodeURIComponent(`/new/${restaurantId}?${search.toString()}`)}`}
+            className="mt-4 inline-flex h-11 items-center rounded-xl bg-[#fc8019] px-4 text-sm font-bold text-white"
+          >
+            Connect Swiggy
+          </a>
+        )}
+        <Link href="/" className="mt-4 block text-sm font-bold text-brand-600">
+          Back to restaurants
+        </Link>
+      </div>
+    ) : (
+      <Spinner label={live ? "Fetching the live menu from Swiggy…" : "Loading restaurant…"} />
+    );
   const r = menu.restaurant;
 
   return (
@@ -72,13 +123,18 @@ export default function NewSquad() {
       </header>
 
       <Card className="flex items-center gap-4 p-4">
-        <RestaurantArt emoji={r.emoji} color={r.accentColor} size={64} />
+        <RestaurantArt emoji={r.emoji} color={r.accentColor} imageUrl={r.imageUrl} size={64} />
         <div className="min-w-0">
           <h1 className="truncate text-lg font-extrabold">{r.name}</h1>
           <p className="truncate text-sm text-muted">{r.cuisines.join(", ")} · {r.area}</p>
           <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold">
             <Star className="h-3.5 w-3.5 fill-veg text-veg" /> {r.rating} · {r.deliveryTimeMins} mins
           </p>
+          {r.source === "swiggy" && (
+            <p className="mt-1 text-[11px] font-bold text-brand-600">
+              Live Swiggy menu · {menu.items.length} items · ordering is simulated
+            </p>
+          )}
         </div>
       </Card>
 
@@ -143,7 +199,7 @@ export default function NewSquad() {
       <Section label="Deliver to">
         <div className="flex items-center gap-2 rounded-xl border border-black/10 bg-white px-3 focus-within:border-brand-500">
           <MapPin className="h-5 w-5 shrink-0 text-brand-500" />
-          <input value={address} onChange={(e) => setAddress(e.target.value)} className="h-12 w-full bg-transparent text-sm font-semibold outline-none" />
+          <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Flat / room, building, area" className="h-12 w-full bg-transparent text-sm font-semibold outline-none" />
         </div>
       </Section>
 
@@ -167,6 +223,7 @@ export default function NewSquad() {
       <div className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
         <b>One order = one delivery fee.</b> {formatINR(r.fees.deliveryFee)} delivery + {formatINR(r.fees.platformFee)} platform fee,
         paid once and shared by the whole squad instead of by each person.
+        {r.feesEstimated && " (Fees are estimated from distance; Swiggy prices them at checkout.)"}
       </div>
 
       {error && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}

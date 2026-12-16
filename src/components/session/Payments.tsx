@@ -312,8 +312,11 @@ export function PayRestaurantSheet({
         </div>
 
         <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-snug text-amber-900">
-          <b>Demo payment.</b> The restaurants are mock, so no real money moves here. In the live version this
-          step is Swiggy&apos;s own checkout.
+          <b>Demo payment.</b>{" "}
+          {r.source === "swiggy"
+            ? "The restaurant and menu are live from Swiggy, but ordering is simulated: no order is sent to Swiggy and no real money moves."
+            : "The restaurants are mock, so no real money moves here."}{" "}
+          In the live version this step is Swiggy&apos;s own checkout.
         </p>
 
         {error && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}

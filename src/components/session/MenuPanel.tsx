@@ -97,12 +97,17 @@ export function MenuPanel({
                     )}
                   </div>
                   <div className="relative w-28 shrink-0">
-                    <div
-                      className="grid h-24 w-28 place-items-center rounded-xl text-4xl"
-                      style={{ background: `linear-gradient(135deg, ${r.accentColor}22, ${r.accentColor}0d)` }}
-                    >
-                      {item.emoji}
-                    </div>
+                    {item.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- remote Swiggy CDN image
+                      <img src={item.imageUrl} alt="" loading="lazy" className="h-24 w-28 rounded-xl object-cover" />
+                    ) : (
+                      <div
+                        className="grid h-24 w-28 place-items-center rounded-xl text-4xl"
+                        style={{ background: `linear-gradient(135deg, ${r.accentColor}22, ${r.accentColor}0d)` }}
+                      >
+                        {item.emoji}
+                      </div>
+                    )}
                     <div className="absolute -bottom-3 left-1/2 z-10 w-24 -translate-x-1/2">
                       {line ? (
                         <div className="flex h-9 items-center justify-between rounded-lg border border-black/10 bg-white text-brand-600 shadow-md">
