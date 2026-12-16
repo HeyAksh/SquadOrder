@@ -157,7 +157,8 @@ async function blobsStorage(): Promise<Storage> {
     async putOrder(order) {
       await orders.setJSON(order.orderId, order, { metadata: { placedAt: order.placedAt } });
     },
-    async getKv<T>(key: string) {
+    async getKv<T>(rawKey: string) {
+      const key = await kvKey(rawKey);
       const r = await kv.getWithMetadata(key, { type: "json" });
       if (!r || r.data == null) return null;
       if (Number(r.metadata?.expiresAt ?? Infinity) < Date.now()) {
@@ -166,13 +167,20 @@ async function blobsStorage(): Promise<Storage> {
       }
       return r.data as T;
     },
-    async putKv(key, value, ttlMs) {
-      await kv.setJSON(key, value, { metadata: { expiresAt: Date.now() + ttlMs } });
+    async putKv(rawKey, value, ttlMs) {
+      await kv.setJSON(await kvKey(rawKey), value, { metadata: { expiresAt: Date.now() + ttlMs } });
     },
-    async deleteKv(key) {
-      await kv.delete(key);
+    async deleteKv(rawKey) {
+      await kv.delete(await kvKey(rawKey));
     },
   };
+}
+
+/** Blob keys: a readable prefix plus a hash, so URLs, spaces and colons in kv keys are always safe. */
+async function kvKey(raw: string): Promise<string> {
+  const { createHash } = await import("node:crypto");
+  const prefix = raw.split(":").slice(0, 2).join("-").replace(/[^a-z0-9-]/gi, "").slice(0, 40);
+  return `${prefix}-${createHash("sha256").update(raw).digest("hex").slice(0, 32)}`;
 }
 
 // ---------------------------------------------------------------------------
