@@ -7,3 +7,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# Declared explicitly: CLI/API uploads don't always auto-install it, and
+# without it Netlify serves .next as static files (everything 404s).
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
