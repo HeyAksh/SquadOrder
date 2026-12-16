@@ -10,7 +10,8 @@ import { SWIGGY_BASE, SwiggyAuthError, accessToken } from "./auth";
 /** Read tools only: a guard so nothing here can place or change a real order. */
 const ALLOWED_TOOLS = new Set(["search_restaurants", "get_restaurant_menu", "search_menu"]);
 
-export class SwiggyToolError extends Error {}
+import { SwiggyToolError } from "./errors";
+export { SwiggyToolError };
 
 function isAuthFailure(e: unknown) {
   const err = e as { code?: number; status?: number; name?: string; message?: string };

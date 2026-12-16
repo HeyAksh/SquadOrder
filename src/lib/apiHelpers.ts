@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { FoodMcpError } from "./foodMcpAdapter";
 import { SquadError } from "./store";
-import { SwiggyAuthError } from "./swiggy/auth";
-import { SwiggyToolError } from "./swiggy/client";
+import { SwiggyAuthError, SwiggyToolError } from "./swiggy/errors";
 
 export async function handle<T>(fn: () => Promise<T>) {
   try {

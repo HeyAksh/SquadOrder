@@ -117,9 +117,20 @@ async function blobsStorage(): Promise<Storage> {
   const { getStore } = await import("@netlify/blobs");
   // Site-wide stores (persist across deploys). Strong reads so a poll right
   // after a write always sees it.
-  const sessions = getStore({ name: "squad-sessions", consistency: "strong" });
-  const orders = getStore({ name: "squad-mock-orders", consistency: "strong" });
-  const kv = getStore({ name: "squad-kv", consistency: "strong" });
+  // Next.js wraps global fetch and its response bodies. Blobs throws away the
+  // body of a 404 with body.cancel(), which never settles there, so reading a
+  // MISSING key hung the request until the function timed out. Buffer every
+  // Blobs response (they're small JSON docs) and hand back a fresh Response,
+  // so there is never a half-read stream to cancel.
+  const rawFetch: typeof globalThis.fetch = async (input, init) => {
+    const res = await globalThis.fetch(input, { ...init, cache: "no-store" });
+    const empty = res.status === 204 || res.status === 304 || init?.method?.toUpperCase() === "HEAD";
+    const body = empty ? null : await res.arrayBuffer();
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  };
+  const sessions = getStore({ name: "squad-sessions", consistency: "strong", fetch: rawFetch });
+  const orders = getStore({ name: "squad-mock-orders", consistency: "strong", fetch: rawFetch });
+  const kv = getStore({ name: "squad-kv", consistency: "strong", fetch: rawFetch });
 
   return {
     async getSession(id) {

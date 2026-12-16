@@ -19,11 +19,8 @@ export const SESSION_COOKIE = "swiggy_sid";
 const SESSION_TTL = 30 * 24 * 60 * 60_000; // Swiggy refresh tokens last 30 days
 const PKCE_TTL = 10 * 60_000;
 
-export class SwiggyAuthError extends Error {
-  constructor(message = "Sign in to Swiggy again.") {
-    super(message);
-  }
-}
+import { SwiggyAuthError } from "./errors";
+export { SwiggyAuthError };
 
 interface PkceState {
   verifier: string;
@@ -46,9 +43,7 @@ const randomId = () => b64url(crypto.randomBytes(32));
 async function clientIdFor(redirectUri: string): Promise<string> {
   const st = await storage();
   const key = `swiggy:client:${redirectUri}`;
-  const t0 = Date.now();
   const cached = await st.getKv<string>(key);
-  console.log(`swiggy: client cache read ${Date.now() - t0}ms`);
   if (cached) return cached;
   const res = await fetch(`${SWIGGY_BASE}/auth/register`, {
     method: "POST",
@@ -62,7 +57,6 @@ async function clientIdFor(redirectUri: string): Promise<string> {
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  console.log(`swiggy: register ${res.status} after ${Date.now() - t0}ms`);
   if (!res.ok) throw new Error(`Swiggy client registration failed (${res.status})`);
   const { client_id } = (await res.json()) as { client_id: string };
   await st.putKv(key, client_id, 7 * 24 * 60 * 60_000);

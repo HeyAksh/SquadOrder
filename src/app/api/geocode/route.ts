@@ -17,11 +17,9 @@ interface Place {
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams.get("q")?.trim().slice(0, 120) ?? "";
   if (q.length < 3) return NextResponse.json({ places: [] });
-  const t0 = Date.now();
   const st = await storage();
   const key = `geo:${q.toLowerCase()}`;
   const hit = await st.getKv<Place[]>(key);
-  console.log(`geocode: cache read ${Date.now() - t0}ms`);
   if (hit) return NextResponse.json({ places: hit });
   try {
     const u = new URL("https://nominatim.openstreetmap.org/search");
@@ -30,7 +28,6 @@ export async function GET(req: Request) {
       headers: { "User-Agent": "SquadOrder/1.0 (group-ordering prototype)", "Accept-Language": "en" },
       signal: AbortSignal.timeout(8000),
     });
-    console.log(`geocode: nominatim ${res.status} after ${Date.now() - t0}ms`);
     if (!res.ok) throw new Error(`Nominatim ${res.status}`);
     const raw = (await res.json()) as { display_name: string; lat: string; lon: string }[];
     const places: Place[] = raw.map((r) => ({
